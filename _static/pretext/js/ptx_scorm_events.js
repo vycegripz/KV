@@ -61,14 +61,35 @@
 (function () {
     'use strict';
 
+    // ── Debug logging (initialised first so it is available during API discovery)
+    //
+    // Enable by any of these methods before the page loads:
+    //   • Add  ?ptxscormdebug  to the page URL
+    //   • Run  localStorage.setItem('ptxscormdebug', '1')  in the console, then reload
+    //   • Set  window.ptxScormDebug = true  before this script runs
+    //
+    // When enabled, every Get/Set/Commit/Terminate call — and every step of the
+    // SCORM API discovery — is logged with its result and LMS error code.
+    var _debug = !!(
+        window.ptxScormDebug ||
+        (window.location.search.indexOf('ptxscormdebug') !== -1) ||
+        (typeof localStorage !== 'undefined' && localStorage.getItem('ptxscormdebug'))
+    );
+
+    function dbg(msg) {
+        if (_debug) console.log('[PTX-SCORM DEBUG] ' + msg);
+    }
+
+
     // ═══════════════════════════════════════════════════════════════════════
     // SECTION 1 — SCORM API DISCOVERY
     // ═══════════════════════════════════════════════════════════════════════
     //
     // The LMS embeds the SCO content in an iframe (or nested iframes).  The
     // SCORM API object lives somewhere on the parent window chain — usually
-    // window.parent, but sometimes higher up.  We walk up at most 10 levels
-    // to locate it.
+    // window.parent, but sometimes higher up.  We walk up to 50 levels to
+    // handle unusually deep LMS frame hierarchies (Blackboard Ultra, for
+    // example, nests content in several wrapper frames).
     //
     // SCORM 2004 exposes: window.API_1484_11
     // SCORM 1.2  exposes: window.API
@@ -80,28 +101,68 @@
     var _ver = null;   // '2004' or '1.2'
 
     (function discoverApi() {
-        var win = window;
-        for (var i = 0; i < 10; i++) {
-            // SCORM 2004 API object
-            if (win.API_1484_11) {
-                _api = win.API_1484_11;
+        // Try to read the SCORM API from a single window reference.
+        // Returns true and sets _api/_ver on success; false if not present;
+        // throws SecurityError if the window is cross-origin.
+        function checkWin(w, label) {
+            if (w.API_1484_11) {
+                _api = w.API_1484_11;
                 _ver = '2004';
-                return;
+                dbg('Found SCORM 2004 API at ' + label);
+                return true;
             }
-            // SCORM 1.2 API object
-            if (win.API) {
-                _api = win.API;
+            if (w.API) {
+                _api = w.API;
                 _ver = '1.2';
-                return;
+                dbg('Found SCORM 1.2 API at ' + label);
+                return true;
             }
-            // Stop climbing if we have reached the top of the frame hierarchy
-            if (win.parent === win) break;
+            dbg('No API at ' + label);
+            return false;
+        }
+
+        // ── 1. Walk up the parent-frame chain ──────────────────────────────
+        // Cross-origin frames throw on property access; we catch the error,
+        // log it, and keep climbing — the API may be on a higher same-origin
+        // frame above the cross-origin one.
+        var win = window;
+        for (var i = 0; i < 50; i++) {
+            try {
+                if (checkWin(win, 'frame level ' + i)) return;
+            } catch (e) {
+                dbg('Cross-origin frame at level ' + i + ' — skipping, continuing up.');
+                console.warn('[PTX-SCORM] Cross-origin frame at level ' + i +
+                             ' — cannot read API properties here, continuing to climb.');
+            }
+            if (win.parent === win) break;   // reached the topmost frame
             win = win.parent;
         }
+
+        // ── 2. Try window.top directly ─────────────────────────────────────
+        // This jumps straight to the topmost frame without iterating every
+        // level, which helps when the chain above is very deep or when an
+        // intermediate cross-origin frame blocked the loop.
+        try {
+            if (window.top !== win && checkWin(window.top, 'window.top')) return;
+        } catch (e) {
+            dbg('window.top is cross-origin — cannot check for API there.');
+        }
+
+        // ── 3. Try window.opener ───────────────────────────────────────────
+        // Some SCORM players open content in a popup; the API lives on the
+        // opener window rather than a parent frame.
+        try {
+            if (window.opener && checkWin(window.opener, 'window.opener')) return;
+        } catch (e) {
+            dbg('window.opener is cross-origin — cannot check for API there.');
+        }
+
         // Running without a SCORM LMS is fine — exercises still work, we just
         // cannot report to any grade book.
         console.warn('[PTX-SCORM] No SCORM API found. ' +
-                     'Exercises will work normally but scores will not be reported.');
+                     'Exercises will work normally but scores will not be reported. ' +
+                     'If this is inside a SCORM-capable LMS, verify the content was ' +
+                     'added as a SCORM package, not a plain file or web link.');
     })();
 
 
@@ -113,6 +174,9 @@
     // These three helpers (Get, Set, Commit) hide that difference so the rest
     // of the code can be version-agnostic.
 
+    // (_debug and dbg() are defined at the top of the IIFE so they are
+    // available during API discovery in Section 1.)
+
     /**
      * Read a SCORM data model element from the LMS.
      * Returns an empty string when no API is present.
@@ -122,7 +186,10 @@
         var val = (_ver === '2004')
             ? _api.GetValue(key)
             : _api.LMSGetValue(key);
-        return String(val);
+        var result = String(val);
+        var err = lastError();
+        dbg('Get(' + key + ') = ' + JSON.stringify(result) + '  err=' + err);
+        return result;
     }
 
     /**
@@ -131,11 +198,14 @@
      */
     function Set(key, val) {
         if (!_api) return;
+        var result;
         if (_ver === '2004') {
-            _api.SetValue(key, String(val));
+            result = _api.SetValue(key, String(val));
         } else {
-            _api.LMSSetValue(key, String(val));
+            result = _api.LMSSetValue(key, String(val));
         }
+        var err = lastError();
+        dbg('Set(' + key + ', ' + JSON.stringify(String(val)) + ') = ' + result + '  err=' + err);
     }
 
     /**
@@ -146,11 +216,34 @@
      */
     function Commit() {
         if (!_api) return;
+        var result;
         if (_ver === '2004') {
-            _api.Commit('');
+            result = _api.Commit('');
         } else {
-            _api.LMSCommit('');
+            result = _api.LMSCommit('');
         }
+        var err = lastError();
+        dbg('Commit() = ' + result + '  err=' + err);
+        return (err === '0' && result !== 'false');
+    }
+
+    /**
+     * End the SCORM session.  This is the signal most LMSes (Blackboard
+     * in particular) need before they will post the score to the gradebook.
+     * Sets _initialized = false so that a subsequent page in the same package
+     * will re-initialize cleanly.
+     */
+    function Terminate() {
+        if (!_api) return;
+        var result;
+        if (_ver === '2004') {
+            result = _api.Terminate('');
+        } else {
+            result = _api.LMSFinish('');
+        }
+        var err = lastError();
+        dbg('Terminate() = ' + result + '  err=' + err);
+        _initialized = false;
     }
 
     /**
@@ -193,6 +286,7 @@
     //              for cross-session restore.  suspend_data persists forever.)
 
     var _initialized = false;           // true once Initialize() has succeeded
+    var _submitted   = false;           // true after submitSession() commits the grade (session stays open)
     var _state = {
         correct: 0,   // sum of percentage scores for graded questions
         graded:  0,   // total number of graded question answers received
@@ -200,12 +294,37 @@
         answers: {}   // {divId: {answer, correct, percent}} — persisted across sessions
     };
 
+    // In-memory cache of Doenet activity state blobs, keyed by divId.
+    // Populated when the student answers a DoenetActivity (SPLICE.reportScoreAndState).
+    // Used to respond to SPLICE.getState requests when the Doenet iframe reloads.
+    // Also persisted to localStorage (not cmi.suspend_data — state blobs can be large).
+    var _doenetStates = {};
+
+    // Queue for SPLICE.getState requests that arrive before loadRestoreData() has run
+    // (i.e., before _learnerId is set and localStorage can be read correctly).
+    // In practice this never fires — external iframes have network latency — but the
+    // queue makes the code correct under any load order.
+    var _doenetRestoreReady = false;    // true once loadRestoreData() has initialized _learnerId
+    var _pendingGetStateRequests = [];  // queued { source } entries waiting for restore-ready
+
+    // When we respond to SPLICE.getState we record the timestamp so that any
+    // SPLICE.reportScoreAndState that arrives within the initialization window can
+    // be identified as an auto-report from Doenet's own startup sequence rather
+    // than a genuine new student submission.  Doenet reports its current (restored)
+    // score when it finishes initializing — we must not treat that as a re-answer.
+    var _doenetSentStateAt = {};        // divId → Date.now() when SPLICE.getState.response was sent
+    var DOENET_INIT_WINDOW_MS = 8000;   // 8 seconds: generous window for iframe init
+
     // Total auto-gradeable questions found on this page (computed at DOM ready).
     // Used as the score denominator so unanswered questions count as zero,
     // rather than being silently excluded.  Not persisted in suspend_data because
     // it is page-specific; for a single-page SCORM assignment (the expected case)
     // this is simply the total number of questions on the assignment.
     var _totalQuestions = 0;
+
+    // True once we have set completion_status / lesson_status to "completed" in
+    // this session.  Used to skip redundant Set calls on subsequent interactions.
+    var _statusCompleted = false;
 
     // ── localStorage persistence ──────────────────────────────────────────────
     //
@@ -252,6 +371,149 @@
         }
     }
 
+    // ── suspend_data size budget ─────────────────────────────────────────────
+    //
+    // Our manifest declares SCORM 2004 3rd Edition, whose spec limit (SPM) for
+    // cmi.suspend_data is 4,000 characters (SCORM 1.2 likewise ~4K; only 2004
+    // 4th Edition raised it to 64,000).  A single answered DoenetActivity puts
+    // a 5-10 KB state blob into _state.answers[divId].answer, so serializing
+    // _state verbatim blows the limit immediately.
+    //
+    // Exceeding the limit does not fail cleanly: Blackboard's client API
+    // returns "true" (no client-side SPM check) but the server-side persist of
+    // the attempt can fail — taking the score committed in the SAME session
+    // down with it, while the gradebook shows the attempt stuck at "Draft".
+    // This matches the observed behavior: grade writes record fine in sessions
+    // where nothing was answered (small suspend_data) and never record in
+    // sessions where a Doenet exercise was answered.  Canvas's SCORM engine
+    // tolerates oversized suspend_data, which is why the same package works there.
+    //
+    // buildSuspendData() therefore serializes a SLIM copy of _state for the
+    // LMS: oversized answer payloads are dropped (they are only needed for
+    // same-device UI restore, which localStorage already covers — Doenet
+    // restore in particular reads localStorage via SPLICE.getState and never
+    // looks at answers[divId].answer).  Grading fields (correct/percent) are
+    // always kept, so cross-device score integrity is unaffected.
+
+    var SUSPEND_ANSWER_LIMIT = 600;   // per-answer cap inside suspend_data
+    var SUSPEND_TOTAL_LIMIT  = 3800;  // total budget; SPM is 4000, keep headroom
+
+    function buildSuspendData() {
+        var slim = {
+            correct: _state.correct,
+            graded:  _state.graded,
+            iCount:  _state.iCount,
+            answers: {}
+        };
+        Object.keys(_state.answers).forEach(function (divId) {
+            var a = _state.answers[divId];
+            var ans = a.answer;
+            if (typeof ans === 'string' && ans.length > SUSPEND_ANSWER_LIMIT) {
+                ans = '';  // too big for suspend_data; survives in localStorage
+            }
+            slim.answers[divId] = { answer: ans, correct: a.correct, percent: a.percent };
+        });
+        var json = JSON.stringify(slim);
+        if (json.length > SUSPEND_TOTAL_LIMIT) {
+            // Still over budget (page with many questions): drop all answer
+            // text and keep only the grading bookkeeping.
+            Object.keys(slim.answers).forEach(function (divId) {
+                slim.answers[divId].answer = '';
+            });
+            json = JSON.stringify(slim);
+        }
+        dbg('suspend_data: ' + json.length + ' chars' +
+            (json.length > SUSPEND_TOTAL_LIMIT ? '  (STILL OVER ' + SUSPEND_TOTAL_LIMIT + ')' : ''));
+        return json;
+    }
+
+    // ── Doenet / SPLICE state persistence ────────────────────────────────────
+    //
+    // When a DoenetActivity reports its result via SPLICE.reportScoreAndState, the
+    // message carries a full "state" blob that encodes all of the student's work
+    // (selected answers, dragged objects, etc.).  When the iframe reloads it sends
+    // SPLICE.getState requesting that blob back so it can pre-populate the UI.
+    //
+    // We cannot store state in cmi.suspend_data because SCORM 1.2 limits that field
+    // to ~4 KB and Doenet state objects are typically 10-100 KB.  We store it in
+    // localStorage instead (keyed per-learner, per-page, per-divId).  localStorage
+    // survives page reloads and browser restarts on the same device; cross-device
+    // restore is not supported (consistent with the general localStorage strategy).
+
+    // State is stored as a JSON string in localStorage (for compactness) but
+    // loaded back as a parsed JS object.  Doenet's SPLICE.getState.response handler
+    // checks Ri.data.state.cid — this only works if state is an object, not a string.
+    // Runestone stores JSON.stringify(data.state) server-side but its API returns the
+    // parsed object; we replicate that by parsing on load.
+    function saveDoenetState(divId, state) {
+        if (!divId || state === null || state === undefined) return;
+        _doenetStates[divId] = state;  // keep as object in memory
+        try {
+            var str = typeof state === 'string' ? state : JSON.stringify(state);
+            localStorage.setItem(lsKey() + '|doenet|' + divId, str);
+        } catch (e) {}
+    }
+
+    // Returns the state as a JS object (Doenet needs state.cid for identity check).
+    function loadDoenetState(divId) {
+        if (_doenetStates[divId]) return _doenetStates[divId];
+        try {
+            var raw = localStorage.getItem(lsKey() + '|doenet|' + divId);
+            if (raw) {
+                _doenetStates[divId] = JSON.parse(raw);
+                return _doenetStates[divId];
+            }
+        } catch (e) {}
+        return null;
+    }
+
+    // Walk the page's iframes and return the divId of the one whose contentWindow
+    // matches sourceWindow.  Returns null if no match is found.
+    function resolveIframeId(sourceWindow) {
+        var iframes = document.getElementsByTagName('iframe');
+        for (var i = 0; i < iframes.length; i++) {
+            if (iframes[i].contentWindow === sourceWindow) {
+                var c = iframes[i].closest('[data-component="splice"],[data-component="doenet"]');
+                return (c && c.id) || iframes[i].id || null;
+            }
+        }
+        return null;
+    }
+
+    // Respond to a SPLICE.getState request from a Doenet iframe.
+    // Subject must be "SPLICE.getState.response" with the message_id echoed back.
+    // State must be a JS object (not a JSON string) because Doenet checks state.cid directly.
+    function respondToGetState(sourceWindow, messageId) {
+        // A request that arrives before the restore data is ready is queued and
+        // answered later, by which time its frame may be gone.  The DoenetML
+        // coordinator parks an activity the reader has scrolled well past by
+        // pointing its iframe at about:blank, and that discards the browsing
+        // context the request came from: the MessageEvent.source captured when
+        // the request arrived reads back as null (verified in Chrome; the
+        // iframe's own contentWindow stays valid, it is the captured source
+        // that goes), so posting to it throws.  Unguarded, that throw escapes
+        // the loop draining the queue and every activity still behind it
+        // loses its saved state.
+        if (!sourceWindow) {
+            console.log('[PTX-SCORM] SPLICE.getState: requesting frame is gone; skipping response');
+            return;
+        }
+        var divId = resolveIframeId(sourceWindow);
+        var stateObj = divId ? loadDoenetState(divId) : null;  // JS object; Doenet checks state.cid
+        console.log('[PTX-SCORM] SPLICE.getState from "' + (divId || '?') + '" — ' +
+                    (stateObj ? 'sending saved state (cid: ' + (stateObj.cid || '?') + ')' : 'no saved state (first visit)'));
+        if (divId) _doenetSentStateAt[divId] = Date.now();
+        try {
+            sourceWindow.postMessage({
+                subject:    'SPLICE.getState.response',
+                message_id: messageId,
+                state:      stateObj || null
+            }, '*');
+        } catch (e) {
+            console.log('[PTX-SCORM] SPLICE.getState: could not reach the requesting frame: ' + e);
+        }
+    }
+
     /**
      * initSession() — Start (or re-join) the SCORM session.
      *
@@ -279,15 +541,28 @@
             return;
         }
         _initialized = true;
+        dbg('Initialize() = ' + result + '  err=' + err + '  ver=' + _ver);
+
+        // ── Log key LMS-supplied values so Blackboard behaviour is visible ──
+        var entryKey = _ver === '2004' ? 'cmi.entry' : 'cmi.core.entry';
+        var learnerId = Get(_ver === '2004' ? 'cmi.learner_id' : 'cmi.core.student_id');
+        var entry = Get(entryKey);
+        var rawForLog = Get('cmi.suspend_data');
+        dbg('entry=' + JSON.stringify(entry) +
+            '  learner_id=' + JSON.stringify(learnerId) +
+            '  suspend_data length=' + rawForLog.length);
 
         // ── Restore accumulated totals from previous pages ──────────────────
         // cmi.suspend_data is a free-form string that persists across pages
         // within a session.  We use it to store our running score as JSON.
-        var raw = Get('cmi.suspend_data');
+        var raw = rawForLog;
         if (raw) {
             try {
                 // Merge saved values into _state; unknown keys are ignored
                 Object.assign(_state, JSON.parse(raw));
+                dbg('Restored _state from suspend_data: correct=' + _state.correct +
+                    '  graded=' + _state.graded +
+                    '  answers=' + Object.keys(_state.answers || {}).length + ' keys');
             } catch (e) {
                 // Malformed suspend_data is not fatal; we just start fresh
                 console.warn('[PTX-SCORM] Could not parse suspend_data:', e);
@@ -311,12 +586,17 @@
             ? 'cmi.completion_status'
             : 'cmi.core.lesson_status';
         var currentStatus = Get(completionKey);
+        dbg('completion_status on entry = ' + JSON.stringify(currentStatus));
         if (currentStatus === 'not attempted' ||
             currentStatus === 'unknown'       ||
             currentStatus === '') {
             Set(completionKey, 'incomplete');
             Commit();
         }
+        // Remember if the LMS already shows "completed" (e.g. returning student on
+        // an LMS that preserves status across attempts, such as Blackboard).
+        _statusCompleted = (currentStatus === 'completed' || currentStatus === 'passed');
+        dbg('_statusCompleted=' + _statusCompleted);
 
         console.log('[PTX-SCORM] Session ready (SCORM ' + _ver + ').' +
                     '  Prior interactions: ' + _state.iCount + ',' +
@@ -340,17 +620,26 @@
     // edits that are not test runs) are ungraded and are silently ignored.
 
     var RUNESTONE_TO_SCORM_TYPE = {
-        mChoice:        'choice',        // Multiple-choice question
-        clickableArea:  'choice',        // Clickable-area question (pick the right region)
-        fillb:          'fill-in',       // Fill-in-the-blank
-        webwork:        'fill-in',       // WeBWorK problem (scored as fill-in)
-        parsons:        'sequencing',    // Parsons problem (arrange code blocks in order)
-        hparsonsAnswer: 'sequencing',    // Horizontal Parsons variant
-        dragNdrop:      'matching',      // Drag-and-drop matching
-        matching:       'matching',      // Traditional matching exercise
-        unittest:       'performance',   // ActiveCode with unit tests (auto-graded)
-        shortanswer:    'long-fill-in',  // Short-answer / journal (no automatic grade)
-        splice:         'performance',   // SPLICE protocol iframe activity (see Section 10)
+        mChoice:                   'choice',       // Multiple-choice question
+        clickableArea:             'choice',       // Clickable-area question (pick the right region)
+        fillb:                     'fill-in',      // Fill-in-the-blank
+        webwork:                   'fill-in',      // WeBWorK problem (scored as fill-in)
+        parsons:                   'sequencing',   // Parsons problem (arrange code blocks in order)
+        hparsonsAnswer:            'sequencing',   // Horizontal Parsons variant
+        dragNdrop:                 'matching',     // Drag-and-drop matching
+        matching:                  'matching',     // Traditional matching exercise
+        unittest:                  'performance',  // ActiveCode with unit tests (auto-graded)
+        shortanswer:               'long-fill-in', // Short-answer / journal (no automatic grade)
+        // SPLICE/Doenet responses are JSON blobs.  SCORM 2004 validates
+        // learner_response per type, and "performance" demands a strict
+        // step[.]answer format — JSON is always rejected with error 406
+        // ("type mismatch").  Type "other" accepts a free characterstring.
+        splice:                    'other',        // SPLICE protocol iframe activity (see Section 10)
+        // DoenetActivity events: Runestone's SpliceWrapper fires logBookEvent with
+        // event="SPLICE.reportScoreAndState" (carries score/percent/answer) and
+        // event="SPLICE.sendEvent" (notification only, no score).  Only the former
+        // should be recorded; the latter has no score and is silently ignored.
+        'SPLICE.reportScoreAndState': 'other',     // JSON response — see "splice" note above
     };
 
 
@@ -384,6 +673,7 @@
         '[data-component="clickablearea"]',
         '[data-component="webwork"]',
         '[data-component="splice"]',       // SPLICE protocol iframe activities
+        '[data-component="doenet"]',       // DoenetActivity (SCORM/Runestone builds)
     ];
 
     /**
@@ -469,10 +759,16 @@
     // SCORM 2004 wants timestamps in ISO-8601 format (e.g. "2025-01-15T14:23:00Z").
     // SCORM 1.2 wants a simpler "HH:MM:SS" string.
 
-    /** Return the current UTC time as an ISO-8601 string (SCORM 2004 format). */
+    /** Return the current local time as an ISO-8601 string (SCORM 2004 format). */
     function isoTimestamp() {
-        // Remove sub-second precision (.sssZ → Z) to keep strings compact
-        return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+        // SCORM 2004's "time" type is a restricted ISO-8601: strict engines
+        // (Canvas) reject a trailing 'Z'/UTC designator with error 406
+        // ("not a valid time type").  Local time with NO timezone designator
+        // is accepted everywhere, and second precision satisfies the spec.
+        var d = new Date();
+        function p(n) { return ('0' + n).slice(-2); }
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
+               'T' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
     }
 
     /** Return the current local time as "HH:MM:SS" (SCORM 1.2 format). */
@@ -505,14 +801,56 @@
             return;
         }
 
+        // Note: reports arriving after "Submit Assignment" are still handled.
+        // submitSession() does not terminate the session, so a late Doenet
+        // SPLICE.reportScoreAndState (they can lag an answer by seconds) is
+        // still written and committed — re-committing the freshly computed
+        // score so the submit never locks in a stale (under-credited) grade.
+        // The LMS honors the latest commit while the session is open.
+
         // ── b) Lazy session initialization ───────────────────────────────────
         initSession();
-        if (!_initialized) return;  // API unavailable; nothing to report
+        if (!_initialized) {
+            console.warn('[PTX-SCORM] recordInteraction: aborting — session not initialized.',
+                         '_api:', !!_api, '_ver:', _ver);
+            return;  // API unavailable; nothing to report
+        }
 
-        // SCORM 1.2 does not support the "long-fill-in" interaction type
-        // (only SCORM 2004 does).  Narrow it to the closest valid 1.2 type.
-        if (_ver === '1.2' && scormType === 'long-fill-in') {
+        // SCORM 1.2 does not support the "long-fill-in" or "other" interaction
+        // types (only SCORM 2004 does).  Narrow to the closest valid 1.2 type.
+        if (_ver === '1.2' && (scormType === 'long-fill-in' || scormType === 'other')) {
             scormType = 'fill-in';
+        }
+
+        // ── b2) Extract score early so the Doenet init-guard can run ─────────
+        //
+        // When we respond to SPLICE.getState, Doenet restores its previous state
+        // and fires SPLICE.reportScoreAndState to confirm its current score —
+        // even when the student hasn't touched anything.  If we treated this as
+        // a new submission, the re-submission logic would subtract the prior score
+        // and add the (possibly zero) initialization score, wiping the student's
+        // record.  We detect this auto-report by:
+        //   1. Checking that this is a SPLICE.reportScoreAndState event.
+        //   2. Checking that we sent SPLICE.sendState to this divId recently
+        //      (within DOENET_INIT_WINDOW_MS, typically 8 seconds).
+        //   3. Checking that the reported score is ≤ the already-saved score
+        //      (a legitimate new answer that increases the score is always allowed).
+        var score = extractScore(ev);
+
+        if (ev.event === 'SPLICE.reportScoreAndState' && score !== null) {
+            var sentAt = _doenetSentStateAt[ev.div_id];
+            if (sentAt && (Date.now() - sentAt) < DOENET_INIT_WINDOW_MS) {
+                var prevSaved = _state.answers[ev.div_id];
+                var prevPct = prevSaved && typeof prevSaved.percent === 'number' ? prevSaved.percent : null;
+                if (prevPct !== null && score <= prevPct) {
+                    console.log('[PTX-SCORM] Ignoring Doenet init auto-report for "' + ev.div_id +
+                                '" — score ' + score + ' ≤ saved ' + prevPct + ' (initialization window)');
+                    // Still save the state blob if Doenet included it (belt-and-suspenders).
+                    if (ev.state) saveDoenetState(ev.div_id, ev.state);
+                    return;
+                }
+            }
+            delete _doenetSentStateAt[ev.div_id];  // clear after first accepted report
         }
 
         // ── c) Write the interaction record ──────────────────────────────────
@@ -557,7 +895,6 @@
         //   "neutral"   — no automatic grade (short-answer, journal)
         //   0.0000–1.0000 — partial credit (SCORM 2004 only; we still use
         //                   "correct"/"incorrect" at the boundaries)
-        var score = extractScore(ev);
         var result;
         if      (score === null) result = 'neutral';
         else if (score >= 1.0)  result = 'correct';
@@ -611,26 +948,18 @@
             } else {
                 // SCORM 1.2 has a single score field (0–100 range)
                 Set('cmi.core.score.raw', (scaled * 100).toFixed(1));
-                // We do NOT set cmi.core.lesson_status to 'passed'/'failed';
-                // we set it to 'completed' (below) and let the LMS decide.
             }
         }
 
-        // ── e) Note: completion_status intentionally stays "incomplete" ──────
+        // ── e) Persist state for the next page ───────────────────────────────
         //
-        // Setting completion_status="completed" (or lesson_status="completed"
-        // in SCORM 1.2) causes Canvas — and many other LMSes — to treat the
-        // next visit as a brand-new attempt, resetting all runtime data
-        // including cmi.suspend_data.  Keeping the status as "incomplete"
-        // (set at session start in loadRestoreData) tells the LMS the student
-        // is still working and the same attempt should be resumed next time.
-        //
-        // Canvas records the score independently of completion status, so the
-        // grade will appear correctly in the gradebook.  For Canvas module
-        // completion requirements, instructors should use "must score at
-        // least X%" rather than "must complete this item."
-
-        // ── f) Persist state for the next page ───────────────────────────────
+        // NOTE: completion_status / lesson_status is intentionally NOT set here.
+        // Setting it to "completed" on the first answer is what caused Blackboard
+        // to treat a page-navigation-away (exit="suspend") as a finalized
+        // submission, locking the attempt.  We keep status as "incomplete" until
+        // the student explicitly clicks "Submit Assignment" (submitSession()).
+        // The score fields above are committed independently and remain visible
+        // in the LMS gradebook regardless of completion status.
         //
         // cmi.suspend_data is our cross-page scratchpad.  We serialise _state
         // to JSON and write it here so that when the learner navigates to the
@@ -646,13 +975,25 @@
             percent: score
         };
 
-        var suspendJson = JSON.stringify(_state);
-        console.log('[PTX-SCORM] Saving suspend_data (' + suspendJson.length + ' chars), ' +
-                    'answers keys: ' + JSON.stringify(Object.keys(_state.answers)));
+        // For DoenetActivity: persist the full Doenet state blob so we can send
+        // it back via SPLICE.getState.response when the iframe reloads.
+        if (ev.state) {
+            saveDoenetState(ev.div_id || 'unknown', ev.state);
+        }
+
+        var suspendJson = buildSuspendData();
         Set('cmi.suspend_data', suspendJson);
+        var setErr = lastError();
+        if (setErr !== '0') {
+            console.warn('[PTX-SCORM] Set(cmi.suspend_data) error code:', setErr);
+        }
 
         // Flush all pending writes to the LMS
         Commit();
+        var commitErr = lastError();
+        if (commitErr !== '0') {
+            console.warn('[PTX-SCORM] Commit() error code:', commitErr);
+        }
 
         // Also save to localStorage so that answers survive even when the LMS
         // resets suspend_data at the start of the next session (Canvas does this).
@@ -668,6 +1009,9 @@
                     '" → ' + result +
                     '  Score: ' + pctLabel +
                     '  (' + _state.iCount + ' total interactions)');
+
+        // Keep the on-page score readout above the Submit button in sync.
+        updateScoreDisplay();
     }
 
 
@@ -740,7 +1084,8 @@
         installRestoreHook(restoreMap);
         requestParentResize();
         installWeBWorKSrcdocIntercept();
-        installWeBWorKAjaxIntercept();
+        installWeBWorKFetchIntercept();
+        addSubmitButton();
 
         // Add status badges to WeBWorK problems that the student has already answered.
         // WeBWorK is not a RunestoneBase component so the restore hook's decorateStatus
@@ -749,9 +1094,19 @@
         // checkmarks Runestone shows for other exercise types.
         Object.keys(_state.answers).forEach(function (divId) {
             var container = document.getElementById(divId);
-            // data-domain identifies WeBWorK exercise-wrapper elements.
-            if (!container || !container.dataset || !container.dataset.domain) return;
-            addWeBWorKBadge(container, _state.answers[divId]);
+            if (!container || !container.dataset) return;
+
+            // WeBWorK: data-domain identifies exercise-wrapper elements.
+            if (container.dataset.domain) {
+                addWeBWorKBadge(container, _state.answers[divId]);
+            }
+
+            // DoenetActivity: data-component="doenet" identifies the wrapper div.
+            // Doenet resets its credit counter on load (by design), so we add a
+            // lightweight badge showing the student's saved score from prior work.
+            if (container.dataset.component === 'doenet') {
+                addDoenetBadge(container, _state.answers[divId]);
+            }
         });
     });
 
@@ -874,34 +1229,93 @@
 
     window.addEventListener('message', function (event) {
         var data = event.data;
+        if (!data || typeof data !== 'object') return;
+
+        // ── SPLICE.getState — Doenet requests its saved state when the iframe loads ──
+        //
+        // When a Doenet iframe initializes it sends { subject: 'SPLICE.getState' } to
+        // the parent window.  We respond with the state blob we saved when the student
+        // last answered.  If there is no saved state (first visit), we send null so
+        // Doenet knows to start fresh rather than waiting indefinitely.
+        //
+        // If this arrives before loadRestoreData() has run (before DOMContentLoaded),
+        // _learnerId is not yet set and localStorage reads would use the wrong key.
+        // We queue the request and flush it once loadRestoreData() completes.
+        if (data.subject === 'SPLICE.getState') {
+            if (!_doenetRestoreReady) {
+                // _learnerId not yet known — queue and handle after loadRestoreData() runs
+                _pendingGetStateRequests.push({ source: event.source, messageId: data.message_id });
+            } else {
+                respondToGetState(event.source, data.message_id);
+            }
+            return;
+        }
 
         // Guard: only handle SPLICE.sendEvent messages with a numeric score.
-        // Non-object data (e.g. the resize request string from lti_iframe_resizer)
-        // is skipped by the typeof check.
-        if (!data || typeof data !== 'object') return;
-        if (data.subject !== 'SPLICE.sendEvent') return;
+        // Accept SPLICE.sendEvent (generic SPLICE activities that carry a score)
+        // and SPLICE.reportScoreAndState (DoenetActivity's scored event).
+        // All other subjects are silently ignored.
+        var isSpliceEvent = (data.subject === 'SPLICE.sendEvent' ||
+                             data.subject === 'SPLICE.reportScoreAndState');
+        if (!isSpliceEvent) return;
+
+        // When the Runestone logBookEvent hook is installed, SpliceWrapper intercepts
+        // SPLICE.reportScoreAndState and calls logBookEvent → recordInteraction.
+        // Handling it here too would write a duplicate SCORM interaction record.
+        // We still save the Doenet state blob so SPLICE.getState can restore it,
+        // then return so only the Runestone hook records the interaction.
+        if (data.subject === 'SPLICE.reportScoreAndState' &&
+            window.RunestoneBase && window.RunestoneBase.__ptxScormHooked) {
+            // Belt-and-suspenders: save state for SPLICE.getState, but only when
+            // this is a genuine student submission (score > 0, or we have no saved
+            // score yet).  The init auto-report fires with score=0 after we send
+            // SPLICE.getState.response; saving that would overwrite the better saved state.
+            if (data.state && typeof data.score === 'number') {
+                var reportId = resolveIframeId(event.source);
+                if (reportId) {
+                    var savedEntry = _state.answers[reportId];
+                    var savedPct = savedEntry && typeof savedEntry.percent === 'number' ? savedEntry.percent : null;
+                    if (data.score > 0 || savedPct === null || data.score >= savedPct) {
+                        saveDoenetState(reportId, data.state);
+                    }
+                }
+            }
+            return;
+        }
+
         if (typeof data.score !== 'number') return;
 
         // ── Resolve the exercise div_id from the source iframe ────────────────
         //
         // The SPLICE activity runs inside an <iframe>.  We identify which iframe
         // sent the message by matching its contentWindow against event.source,
-        // then walk up the DOM to the enclosing <div data-component="splice">
-        // which carries the Runestone-assigned xml:id for this activity.
-        // This mirrors the logic in Runestone's SpliceComponent.getUniqueID().
+        // then walk up the DOM to the enclosing component wrapper div, which
+        // carries the Runestone/SCORM-assigned xml:id for this activity.
         //
-        // Fallback: if we can't find the enclosing container, use activity_id
-        // from the SPLICE message itself.
+        // Priority:
+        //   1. [data-component="splice"] wrapper — plain SPLICE iframe exercise
+        //   2. [data-component="doenet"] wrapper — DoenetActivity in SCORM/Runestone
+        //   3. The iframe's own id attribute — SCORM fallback when no wrapper exists
+        //   4. data.activity_id from the SPLICE message itself — last resort
         var divId = data.activity_id || 'splice-unknown';
+        var iframeMatched = false;
         var iframes = document.getElementsByTagName('iframe');
         for (var i = 0; i < iframes.length; i++) {
             if (iframes[i].contentWindow === event.source) {
-                var container = iframes[i].closest('[data-component="splice"]');
+                iframeMatched = true;
+                var container = iframes[i].closest('[data-component="splice"],[data-component="doenet"]');
                 if (container && container.id) {
                     divId = container.id;
+                } else if (iframes[i].id) {
+                    divId = iframes[i].id;
                 }
                 break;
             }
+        }
+        if (!iframeMatched) {
+            console.warn('[PTX-SCORM] SPLICE: could not match event.source to any iframe on page.',
+                         'Using div_id:', divId,
+                         '| iframes on page:', iframes.length);
         }
 
         // ── Normalize the score to [0.0, 1.0] ────────────────────────────────
@@ -920,12 +1334,14 @@
         //   ev.event   — key in RUNESTONE_TO_SCORM_TYPE ('splice' → 'performance')
         //   ev.div_id  — the exercise's stable Runestone/xml:id
         //   ev.percent — numeric score in [0, 1], read by extractScore()
-        //   ev.answer  — the learner's response string (we use the SPLICE event name)
+        //   ev.answer  — the learner's response; prefer data.data (DoenetActivity
+        //                sends answer detail there) and fall back to the event name.
+        var answer = data.data ? JSON.stringify(data.data) : (data.name || '');
         try {
             recordInteraction({
                 event:   'splice',
                 div_id:  divId,
-                answer:  data.name || '',
+                answer:  answer,
                 percent: score
             });
         } catch (err) {
@@ -935,23 +1351,22 @@
 
 
     // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 12 — WEBWORK AJAX EVENT HANDLING
+    // SECTION 12 — WEBWORK REQUEST HANDLING
     // ═══════════════════════════════════════════════════════════════════════
     //
     // WeBWorK problems in PreTeXt are rendered in iframes but graded by an
-    // external WeBWorK server.  Runestone's pretext-webwork.js makes a jQuery
-    // AJAX call from the parent page to the WeBWorK server and, upon success,
-    // fires a "runestone_ww_check" event on the document body — BUT only when
+    // external WeBWorK server.  pretext-webwork.js makes a fetch() call from
+    // the parent page to the WeBWorK server and, upon success, fires a
+    // "runestone_ww_check" event on the document body — BUT only when
     // eBookConfig.username !== '' (i.e. the user is logged in to Runestone).
     //
     // In a SCORM package, eBookConfig.username is always '' (no Runestone login),
     // so runestone_ww_check never fires and our logBookEvent hook in Section 9
     // never sees WeBWorK submissions.
     //
-    // FIX: We intercept jQuery's ajaxComplete event directly.  ajaxComplete fires
-    // for every jQuery AJAX call regardless of Runestone login state.  We inspect
-    // the response and, if it looks like a WeBWorK grading result, we extract the
-    // score and answer data and call recordInteraction() ourselves.
+    // FIX: We wrap window.fetch.  The wrapper inspects each outgoing request
+    // body and, for a WeBWorK "check" submission, reads the response, extracts
+    // the score and answer data, and calls recordInteraction() ourselves.
     //
     // WeBWorK server response format:
     //   {
@@ -968,7 +1383,7 @@
     //       ans1: "student answer value",         // newer WW versions
     //       ...
     //     },
-    //     ww_version: "2.18"                     // or "2.16", "2.20", etc.
+    //     ww_version: "2.19"                     // or "2.20", etc.
     //   }
     //
     // Score calculation mirrors Runestone's processCurrentAnswers():
@@ -980,6 +1395,35 @@
     // Add a small status badge to a WeBWorK container's .problem-buttons row,
     // matching the visual position of Runestone's checkmarks on other components.
     // Called at page-load time so it appears before the student clicks Activate.
+    // Show a small score badge on a DoenetActivity container when the student has
+    // prior work saved.  Doenet resets its own credit display on every page load
+    // (it only shows credit after the student clicks Submit again), so this badge
+    // provides a persistent visual reminder of the student's saved score.
+    function addDoenetBadge(container, saved) {
+        var existing = container.querySelector('.ptx-scorm-doenet-badge');
+        if (existing) existing.remove();
+
+        var pct = typeof saved.percent === 'number' ? saved.percent : null;
+        if (pct === null) return;
+
+        var badge = document.createElement('div');
+        badge.className = 'ptx-scorm-doenet-badge';
+
+        var pctLabel = Math.round(pct * 100) + '%';
+        if (pct >= 1) {
+            badge.textContent = '✓ Previously answered correctly (' + pctLabel + ')';
+            badge.style.cssText = 'padding:4px 8px;margin-bottom:4px;background:#d4edda;color:#155724;border:1px solid #c3e6cb;border-radius:4px;font-size:0.9em;';
+        } else if (pct > 0) {
+            badge.textContent = '▶ Previously answered — score: ' + pctLabel;
+            badge.style.cssText = 'padding:4px 8px;margin-bottom:4px;background:#fff3cd;color:#856404;border:1px solid #ffeeba;border-radius:4px;font-size:0.9em;';
+        } else {
+            badge.textContent = '✗ Previously answered — no credit earned';
+            badge.style.cssText = 'padding:4px 8px;margin-bottom:4px;background:#f8d7da;color:#721c24;border:1px solid #f5c6cb;border-radius:4px;font-size:0.9em;';
+        }
+
+        container.insertBefore(badge, container.firstChild);
+    }
+
     function addWeBWorKBadge(container, saved) {
         var existing = container.querySelector('.ptx-scorm-ww-badge');
         if (existing) existing.remove();
@@ -1010,7 +1454,7 @@
 
     // Answer restoration for WeBWorK uses two complementary steps:
     //
-    // 1. ajaxSend pre-seeds the answer values in the WeBWorK init request so the
+    // 1. The fetch intercept pre-seeds the answer values in the WeBWorK init request so the
     //    server renders the form inputs with value= attributes already filled in.
     //    We do NOT use WWsubmit=1 here: submitted-state rendering causes MathQuill
     //    to re-initialise from scratch (discarding any pre-rendered overlay spans),
@@ -1181,11 +1625,10 @@
     }
 
     /**
-     * Parse one WeBWorK AJAX response and call recordInteraction() if it is a
-     * student submission.  Called from the jQuery ajaxComplete handler below.
+     * Parse the body of one WeBWorK response and call recordInteraction() if it
+     * is a student submission.  Called from the fetch wrapper below.
      */
-    function handleWeBWorKAjaxResponse(xhr) {
-        var responseText = xhr && xhr.responseText;
+    function handleWeBWorKResponse(responseText) {
         if (!responseText) return;
 
         var data;
@@ -1222,7 +1665,6 @@
 
         // ── Reconstruct answerObj (matches Runestone's this.answerObj) ────────
         // Newer WeBWorK (2.20+) stores student answers in inputs_ref[key].
-        // Older versions (2.16–2.18) store them in rh_result.answers[key].student_value
         // or rh_result.answers[key].original_student_ans.
         // MathQuill answers are keyed "MaThQuIlL_<key>" and go into mqAnswers.
         var answerValues = {};
@@ -1249,7 +1691,7 @@
                         ':count:' + keys.length +
                         ':pct:' + percent.toFixed(4);
 
-        console.log('[PTX-SCORM] WeBWorK AJAX response intercepted — div_id: "' + divId +
+        console.log('[PTX-SCORM] WeBWorK response intercepted — div_id: "' + divId +
                     '", score: ' + (percent * 100).toFixed(0) + '%');
 
         try {
@@ -1266,109 +1708,94 @@
     }
 
     /**
-     * Register the jQuery ajaxComplete listener that drives handleWeBWorKAjaxResponse.
+     * Wrap window.fetch so that WeBWorK requests drive handleWeBWorKResponse.
      *
-     * jQuery is loaded by the Runestone bundle asynchronously; at DOMContentLoaded it
-     * may or may not be available yet.  We try immediately, then fall back to
-     * window "load" (fired after all scripts have executed).
+     * pretext-webwork.js looks up the global fetch at call time, so the wrapper
+     * applies no matter which script loads first.
      *
-     * We guard the actual interception on eBookConfig.username === '' so that we
-     * never double-count in a Runestone-logged-in context (where runestone_ww_check
-     * would fire AND we would also see the AJAX response).
+     * We act only when eBookConfig.username === '' so that we never double-count
+     * in a Runestone-logged-in context (where runestone_ww_check would fire AND
+     * we would also see the response).
      */
 
-    function installWeBWorKAjaxIntercept() {
-        // Tracks which jQuery XHR objects correspond to student "check" submissions.
-        // ajaxComplete fires for ALL jQuery AJAX calls — including the automatic
-        // "render problem" request that WeBWorK makes on activation, which also
-        // returns rh_result.answers (the correct answer key, not a student submission).
-        // We use ajaxSend to inspect the outgoing request parameters and mark only
-        // genuine check submissions, then ignore everything else in ajaxComplete.
-        // Plain arrays (not Set) for maximum compatibility — short-lived entries only.
-        var _pendingChecks = [];
+    function installWeBWorKFetchIntercept() {
+        if (typeof window.fetch !== 'function') return;
+        var originalFetch = window.fetch;
 
+        // Pre-seed saved answer values into an init/activation request so WeBWorK
+        // renders the inputs with value="..." baked into the HTML.  Step 2
+        // (patchWeBWorKSrcdoc post-load) then drives MathQuill to display those
+        // values visually.  Returns the new request body, or null to leave it as is.
+        function seedSavedAnswers(params) {
+            var problemUUID = params.get('problemUUID');
+            var divId = problemUUID.replace(/-ww-rs$/, '');
+            var saved = _state.answers[divId] || _state.answers[problemUUID];
+            if (!saved || !saved.answer) return null;
+            var ansObj = JSON.parse(saved.answer);
+            if (!ansObj || !ansObj.answers) return null;
+            var ansKeys = Object.keys(ansObj.answers);
+            if (ansKeys.length === 0) return null;
+            ansKeys.forEach(function (k) {
+                params.set(k, String(ansObj.answers[k]));
+            });
+            // Do NOT set WWsubmit=1: submitted-state rendering causes
+            // MathQuill to re-init from an empty <input>, overwriting the
+            // pre-rendered overlay spans with a blank widget ("flash then blank").
+            // Instead we send a fresh render with the values pre-populated and
+            // inject via MathQuill API after the iframe loads (patchWeBWorKSrcdoc).
+            console.log('[PTX-SCORM] WeBWorK init: pre-seeded form for "' + divId + '" — keys: ' + ansKeys.join(', '));
+            return params.toString();
+        }
 
-        function doInstall() {
-            if (!window.jQuery) return false;
-
-            // Only intercept when Runestone services are off (SCORM context).
-            // If someone is logged in to Runestone, runestone_ww_check will fire
-            // and our logBookEvent hook (Section 9) handles it — no need for AJAX interception.
-            var runestoneLoggedIn = (typeof eBookConfig !== 'undefined' && eBookConfig.username !== '');
-            if (runestoneLoggedIn) {
-                console.log('[PTX-SCORM] Runestone login detected — WeBWorK AJAX intercept skipped.');
-                return true;
-            }
-
-            // ajaxSend fires before the request is sent.  Inspect the posted form data
-            // (URL-encoded string) to identify WeBWorK "Check Answers" submissions.
-            //
-            // pretext-webwork.js uses two different calls to the WeBWorK render_rpc endpoint:
-            //   Init/activation (no action arg): answersSubmitted=0  — renders the problem UI
-            //   Student check  (action="check"): answersSubmitted=1  — grades the answers
-            //   Reveal answer  (action="reveal"): answersSubmitted=1 + WWcorrectAnsOnly=1
-            //
-            // Note: "action" is a local JS variable in handleWW(), NOT a form field.
-            // The correct discriminator in the request body is answersSubmitted.
-            jQuery(document).on('ajaxSend', function (event, xhr, settings) {
-                try {
-                    var urlData = settings.data;
-                    if (typeof urlData !== 'string') return;
-                    var params = new URLSearchParams(urlData);
-                    // answersSubmitted=1 means student submitted; WWcorrectAnsOnly=1 means reveal
+        window.fetch = function (resource, init) {
+            var isCheck = false;
+            try {
+                // Only intercept when Runestone services are off (SCORM context).
+                // If someone is logged in to Runestone, runestone_ww_check will fire
+                // and our logBookEvent hook (Section 9) handles it.
+                var runestoneLoggedIn = (typeof eBookConfig !== 'undefined' && eBookConfig.username !== '');
+                if (!runestoneLoggedIn && init && typeof init.body === 'string') {
+                    // Inspect the posted form data (URL-encoded string) to identify
+                    // WeBWorK requests.  pretext-webwork.js makes three kinds of call
+                    // to the WeBWorK render_rpc endpoint:
+                    //   Init/activation (no action arg): answersSubmitted=0  — renders the problem UI
+                    //   Student check  (action="check"): answersSubmitted=1  — grades the answers
+                    //   Reveal answer  (action="reveal"): answersSubmitted=1 + WWcorrectAnsOnly=1
+                    //
+                    // Note: "action" is a local JS variable in handleWW(), NOT a form field.
+                    // The correct discriminator in the request body is answersSubmitted.
+                    // The init response also carries rh_result.answers (the answer key,
+                    // not a student submission), so only check requests are graded.
+                    var params = new URLSearchParams(init.body);
                     if (params.get('answersSubmitted') === '1' && !params.get('WWcorrectAnsOnly')) {
-                        _pendingChecks.push(xhr);
+                        isCheck = true;
                     } else if (params.get('answersSubmitted') === '0' && params.get('problemUUID')) {
-                        // Init/activation call.  Pre-seed saved answer values so WeBWorK renders
-                        // the inputs with value="..." baked into the HTML.  Step 2 (patchWeBWorKSrcdoc
-                        // post-load) then drives MathQuill to display those values visually.
-                        var problemUUID = params.get('problemUUID');
-                        var divId = problemUUID.replace(/-ww-rs$/, '');
-                        var saved = _state.answers[divId] || _state.answers[problemUUID];
-                        if (saved && saved.answer) {
-                            try {
-                                var ansObj = JSON.parse(saved.answer);
-                                if (ansObj && ansObj.answers) {
-                                    var ansKeys = Object.keys(ansObj.answers);
-                                    if (ansKeys.length > 0) {
-                                        ansKeys.forEach(function (k) {
-                                            params.set(k, String(ansObj.answers[k]));
-                                        });
-                                        // Do NOT set WWsubmit=1: submitted-state rendering causes
-                                        // MathQuill to re-init from an empty <input>, overwriting the
-                                        // pre-rendered overlay spans with a blank widget ("flash then blank").
-                                        // Instead we send a fresh render with the values pre-populated and
-                                        // inject via MathQuill API after the iframe loads (patchWeBWorKSrcdoc).
-                                        settings.data = params.toString();
-                                        console.log('[PTX-SCORM] WeBWorK init: pre-seeded form for "' + divId + '" — keys: ' + ansKeys.join(', '));
-                                    }
-                                }
-                            } catch (e) { /* leave data unmodified on error */ }
+                        var seededBody = seedSavedAnswers(params);
+                        if (seededBody !== null) {
+                            init = Object.assign({}, init, { body: seededBody });
                         }
                     }
-                } catch (e) { /* ignore parse errors */ }
-            });
-
-            // ajaxComplete fires after every request (success or error).
-            // Only process requests we marked in ajaxSend above.
-            jQuery(document).on('ajaxComplete', function (event, xhr) {
-                var checkIdx = _pendingChecks.indexOf(xhr);
-                if (checkIdx !== -1) {
-                    _pendingChecks.splice(checkIdx, 1);
-                    try { handleWeBWorKAjaxResponse(xhr); } catch (err) {
-                        console.error('[PTX-SCORM] Error in WeBWorK AJAX handler:', err);
-                    }
                 }
+            } catch (e) { /* leave the request unmodified on error */ }
+
+            var result = originalFetch.call(window, resource, init);
+            if (!isCheck) return result;
+
+            // Read a clone of the response so pretext-webwork.js can still read
+            // the original body.
+            return result.then(function (response) {
+                if (response.ok) {
+                    response.clone().text().then(function (text) {
+                        try { handleWeBWorKResponse(text); } catch (err) {
+                            console.error('[PTX-SCORM] Error in WeBWorK response handler:', err);
+                        }
+                    }).catch(function () { /* unreadable body: nothing to record */ });
+                }
+                return response;
             });
+        };
 
-            console.log('[PTX-SCORM] WeBWorK AJAX intercept registered (check-action only).');
-            return true;
-        }
-
-        if (!doInstall()) {
-            // jQuery not yet available — retry after all scripts have loaded
-            window.addEventListener('load', doInstall);
-        }
+        console.log('[PTX-SCORM] WeBWorK fetch intercept registered (check-action only).');
     }
 
 
@@ -1482,12 +1909,9 @@
 
         // --- suspend_data ---
         var raw = Get('cmi.suspend_data');
-        console.log('[PTX-SCORM] suspend_data raw value: ' + (raw || '(empty)'));
         if (raw) {
             try {
                 var saved = JSON.parse(raw);
-                console.log('[PTX-SCORM] suspend_data parsed — answers keys: ' +
-                            JSON.stringify(Object.keys(saved.answers || {})));
                 if (typeof saved.correct === 'number') _state.correct = saved.correct;
                 if (typeof saved.graded  === 'number') _state.graded  = saved.graded;
                 if (saved.answers && typeof saved.answers === 'object') {
@@ -1535,6 +1959,9 @@
             Set(completionKey, 'incomplete');
             Commit();
         }
+        // Remember if the LMS already shows "completed" (e.g. returning student on
+        // an LMS that preserves status across attempts, such as Blackboard).
+        _statusCompleted = (currentStatus === 'completed' || currentStatus === 'passed');
 
         // ── Build restore map from saved answers ─────────────────────────────
         //
@@ -1580,9 +2007,9 @@
             } else {
                 Set('cmi.core.score.raw', (restoredScaled * 100).toFixed(1));
             }
-            // Write back the full _state (now including the restored answers map)
-            // so suspend_data is always coherent with what we have in memory.
-            Set('cmi.suspend_data', JSON.stringify(_state));
+            // Write back the (slimmed) state so suspend_data stays coherent
+            // with what we have in memory without exceeding the LMS size limit.
+            Set('cmi.suspend_data', buildSuspendData());
             Commit();
 
             console.log('[PTX-SCORM] Restored score: ' +
@@ -1597,6 +2024,13 @@
         } else {
             console.log('[PTX-SCORM] Loaded ' + n + ' saved answer(s) for UI restoration.');
         }
+
+        // Flush any SPLICE.getState requests that arrived before _learnerId was set.
+        // Mark ready first so any requests arriving during the flush are handled inline.
+        _doenetRestoreReady = true;
+        _pendingGetStateRequests.forEach(function (req) { respondToGetState(req.source, req.messageId); });
+        _pendingGetStateRequests = [];
+
         return map;
     }
 
@@ -1728,42 +2162,264 @@
 
 
     // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 14 — PAGE-UNLOAD SAVE
+    // SECTION 14 — EXPLICIT SUBMIT
     // ═══════════════════════════════════════════════════════════════════════
     //
-    // When the learner navigates away from a page (clicking the Next button,
-    // closing the browser tab, etc.) we want to make sure any buffered writes
-    // are flushed to the LMS before the page is destroyed.
+    // submitSession() writes the final grade and commits it — and deliberately
+    // does NOT call Terminate() or set cmi.exit.  Blackboard testing showed a
+    // perfect separation: every sequence that ended with a bare Commit() and
+    // left the session open recorded its score in the gradebook, while every
+    // sequence that called Terminate() mid-page (regardless of exit value)
+    // left the attempt stuck at "draft saved" with no score — even when the
+    // grade had been committed successfully beforehand.  Terminating while
+    // Blackboard's player frame is still up apparently voids the attempt;
+    // terminating during real page unload (handlePageExit) finalizes it.
     //
-    // IMPORTANT: We call Commit() here but NOT Terminate()/LMSFinish().
-    // Terminate() would close the SCORM session entirely, which would prevent
-    // the learner from resuming later.  We only terminate when the learner
-    // explicitly exits the course (which the LMS typically handles itself).
+    // So the submit flow is: commit the grade here, leave the session open,
+    // and let handlePageExit() run its proven sequence (suspend_data,
+    // exit="suspend", Commit, Terminate) when the student leaves the page.
+    //
+    // addSubmitButton() injects a visible "Submit Assignment" button at the
+    // bottom of the page content.
 
-    window.addEventListener('beforeunload', function () {
-        if (!_initialized) return;
+    /**
+     * Record the student's final grade as a submission: completion + score,
+     * then Commit.  The SCORM session stays open; the attempt is finalized
+     * by handlePageExit() when the student navigates away.
+     */
+    function submitSession() {
+        if (!_api) {
+            console.warn('[PTX-SCORM] submitSession: no SCORM API — nothing to submit.');
+            return;
+        }
+        if (_submitted) {
+            dbg('submitSession: already submitted this session — ignoring repeat click.');
+            return;
+        }
+        initSession();  // normally a no-op — the session opens at page load
+        if (!_initialized) {
+            console.warn('[PTX-SCORM] submitSession: SCORM session is not open — nothing submitted.');
+            return;
+        }
 
-        // Re-save the current state in case anything changed since the last Commit.
-        // We write to both stores: suspend_data for LMSes that preserve it across
-        // sessions, and localStorage for LMSes (like Canvas) that reset suspend_data.
-        var json = JSON.stringify(_state);
-        Set('cmi.suspend_data', json);
+        // Mark the SCO completed and write the final score, then Commit.  This
+        // mirrors the sequence that reliably recorded a score in Blackboard:
+        // completion + full score set (+ success_status on 2004), then a bare
+        // Commit with no exit value pending and nothing else in the batch.
+        var compKey = (_ver === '2004') ? 'cmi.completion_status' : 'cmi.core.lesson_status';
+        Set(compKey, 'completed');
+        _statusCompleted = true;
 
-        // Set cmi.exit = "suspend" — the standard SCORM signal meaning "save this
-        // attempt and resume it next time the student opens this content."
-        //
-        // Without this the LMS may treat the next visit as a new attempt (ab-initio)
-        // and clear all saved data.  Combined with keeping completion_status as
-        // "incomplete" (never "completed"), this gives Canvas the clearest possible
-        // signal to preserve suspend_data across sessions.
-        //
-        // SCORM 2004: cmi.exit  (valid values: suspend, logout, time-out, "")
-        // SCORM 1.2:  cmi.core.exit  (valid values: suspend, logout, time-out, "")
-        Set(_ver === '2004' ? 'cmi.exit' : 'cmi.core.exit', 'suspend');
+        // Re-assert the final score so this Commit carries it even if an
+        // earlier per-question Commit was rejected.  A student who submits
+        // without answering anything records a 0, which is correct for a
+        // submitted assignment.
+        var denom = _totalQuestions > 0 ? _totalQuestions : _state.graded;
+        var scaled = denom > 0 ? (_state.correct / denom) : 0;
+        if (_ver === '2004') {
+            Set('cmi.score.scaled', scaled.toFixed(4));
+            Set('cmi.score.raw',    (scaled * 100).toFixed(1));
+            Set('cmi.score.min',    '0');
+            Set('cmi.score.max',    '100');
+            Set('cmi.success_status', 'passed');
+        } else {
+            Set('cmi.core.score.raw', (scaled * 100).toFixed(1));
+            Set('cmi.core.score.min', '0');
+            Set('cmi.core.score.max', '100');
+        }
 
         Commit();
+
+        // Deliberately NO cmi.exit write and NO Terminate() here.  On Blackboard,
+        // a mid-page Terminate() voided the attempt ("draft saved", committed
+        // grade discarded), while this bare grade-commit records the score.
+        // suspend_data is already current (recordInteraction commits it after
+        // every answer); the attempt is finalized by handlePageExit() when the
+        // student leaves the page.
         saveToLocalStorage();
-        console.log('[PTX-SCORM] Page unloading — state saved. exit=suspend set.');
-    });
+
+        _submitted = true;
+        dbg('submitSession() complete — grade committed (scaled=' + scaled.toFixed(4) +
+            '), session left open for page-exit finalization.');
+        console.log('[PTX-SCORM] Assignment submitted — score committed. ' +
+                    'The attempt is finalized when you leave this page.');
+    }
+
+    // Reference to the on-page score readout shown above the Submit button.
+    // Updated after every answer so the student always sees their live score.
+    var _scoreDisplayEl = null;
+
+    /**
+     * Refresh the on-page "current score" readout from _state.  Uses the same
+     * formula as the submitted grade — earned points over the total number of
+     * gradeable questions on the page — so unanswered questions count as zero,
+     * matching exactly what the LMS records when the student submits.
+     */
+    function updateScoreDisplay() {
+        if (!_scoreDisplayEl) return;
+        var denom = _totalQuestions > 0 ? _totalQuestions : _state.graded;
+        if (denom === 0) {           // no gradeable questions on this page
+            _scoreDisplayEl.style.display = 'none';
+            return;
+        }
+        var pct    = Math.round((_state.correct / denom) * 100);
+        var points = Math.round(_state.correct * 100) / 100;   // trim to 2 decimals
+        _scoreDisplayEl.style.display = 'block';
+        _scoreDisplayEl.innerHTML =
+            '<span style="font-size:1.15em;font-weight:bold;">Your current score: ' + pct + '%</span>' +
+            '<br><span style="font-size:0.85em;color:#666;">' +
+            points + ' of ' + denom + ' point' + (denom === 1 ? '' : 's') +
+            ' · ' + _state.graded + ' of ' + denom + ' question' + (denom === 1 ? '' : 's') + ' answered' +
+            '</span>';
+    }
+
+    /**
+     * Insert a "Submit Assignment" button at the bottom of the page content,
+     * just before the previous/next navigation footer.
+     * Only added when a SCORM API is present (i.e. we are inside an LMS).
+     */
+    function addSubmitButton() {
+        if (!_api) return;
+
+        var wrapper = document.createElement('div');
+        wrapper.id = 'ptx-scorm-submit-wrapper';
+        wrapper.style.cssText = 'margin:2em 0 1em;padding:1.2em 1em 0.8em;border-top:2px solid #ccc;text-align:center;';
+
+        // Live score readout, shown above the button and refreshed on every answer.
+        var scoreDisplay = document.createElement('div');
+        scoreDisplay.id = 'ptx-scorm-score';
+        scoreDisplay.style.cssText = 'margin:0 0 0.9em;line-height:1.4;';
+        _scoreDisplayEl = scoreDisplay;
+
+        var btn = document.createElement('button');
+        btn.id = 'ptx-scorm-submit-btn';
+        btn.type = 'button';
+        btn.textContent = 'Submit Assignment';
+        btn.style.cssText = [
+            'padding:0.55em 2em',
+            'font-size:1.05em',
+            'font-weight:bold',
+            'background:#006db0',
+            'color:#fff',
+            'border:none',
+            'border-radius:4px',
+            'cursor:pointer',
+        ].join(';');
+
+        var statusMsg = document.createElement('p');
+        statusMsg.style.cssText = 'margin:0.6em 0 0;font-size:1em;font-weight:bold;color:#155724;display:none;';
+
+        btn.addEventListener('mouseover', function () { this.style.background = '#00508a'; });
+        btn.addEventListener('mouseout',  function () { if (!_submitted) this.style.background = '#006db0'; });
+
+        btn.addEventListener('click', function () {
+            submitSession();
+
+            if (!_submitted) {
+                // submitSession could not run (no API, or session not open).
+                // Leave the button usable and say what happened rather than
+                // showing a misleading "Submitted ✓".
+                statusMsg.style.display = 'block';
+                statusMsg.style.color = '#a33';
+                statusMsg.textContent = 'Submission did not run — please reload the page and try again.';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Submitted ✓';
+            btn.style.background = '#5a9e6f';
+            btn.style.cursor = 'default';
+
+            // No Terminate happens here (see submitSession), so the LMS will
+            // not navigate away on its own — tell the student to leave, which
+            // is what finalizes the attempt.
+            statusMsg.style.display = 'block';
+            statusMsg.style.color = '#155724';
+            statusMsg.textContent = 'Assignment submitted. You may now close this window.';
+        });
+
+        wrapper.appendChild(scoreDisplay);
+        wrapper.appendChild(btn);
+        wrapper.appendChild(statusMsg);
+        updateScoreDisplay();   // reflect any score restored from a prior session
+
+        // Place the wrapper just before the previous/next navigation footer so
+        // the submit button sits at the end of the reading content, above the
+        // page navigation.  Fall back to appending to the content region (then
+        // main/body) if the footer is absent (e.g. bottom nav disabled).
+        var footer = document.getElementById('ptx-content-footer');
+        if (footer && footer.parentNode) {
+            footer.parentNode.insertBefore(wrapper, footer);
+        } else {
+            var content = document.getElementById('ptx-content') ||
+                          document.querySelector('main') ||
+                          document.body;
+            content.appendChild(wrapper);
+        }
+
+        console.log('[PTX-SCORM] Submit button added.');
+    }
+
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // SECTION 15 — PAGE-UNLOAD SAVE
+    // ═══════════════════════════════════════════════════════════════════════
+    //
+    // When the learner navigates away we flush state and terminate the SCORM
+    // session.  We register on BOTH beforeunload and pagehide:
+    //
+    //   beforeunload — fires synchronously during in-page navigation (reliable
+    //                  for browser Back, address-bar changes, link clicks).
+    //   pagehide     — fires on mobile browsers and when the *outer* Blackboard
+    //                  frame navigates away (destroying the SCORM iframe), which
+    //                  can bypass beforeunload.  We only act when event.persisted
+    //                  is false (page is truly being discarded, not cached).
+    //
+    // This unload sequence (suspend_data, exit="suspend", Commit, Terminate)
+    // is the one that finalized the attempt correctly — WITH the committed
+    // grade — in every successful Blackboard test.  A Terminate() issued
+    // mid-page instead (while Blackboard's player frame is still up) voided
+    // the attempt to "draft saved" every time, so this handler is the ONLY
+    // place we terminate.  It runs after "Submit Assignment" too: submit
+    // commits the grade and leaves the session open, and this handler closes
+    // the attempt when the student actually leaves.
+    // localStorage provides same-device restore without relying on the LMS to
+    // resume a suspended attempt.
+
+    function handlePageExit(isPersisted) {
+        if (isPersisted || !_initialized) return;
+
+        // Re-save the current state in case anything changed since the last Commit.
+        Set('cmi.suspend_data', buildSuspendData());
+
+        // exit="suspend" tells the LMS to preserve this attempt as "In Progress"
+        // so the student can resume where they left off.  The grade is already
+        // recorded from each question submission; "In Progress" is the correct
+        // display state until the student explicitly clicks "Submit Assignment".
+        //
+        // SCORM 2004: cmi.exit       (valid values: suspend, logout, time-out, "")
+        // SCORM 1.2:  cmi.core.exit  (valid values: suspend, logout, time-out, "")
+        var exitKey = _ver === '2004' ? 'cmi.exit' : 'cmi.core.exit';
+        Set(exitKey, 'suspend');
+
+        // Commit flushes pending data, then Terminate() formally closes the
+        // SCORM communication session.  Calling Terminate() here (not just Commit)
+        // is what clears Blackboard's "open session" flag — without it the next
+        // visit shows "You may have this course open in another window."
+        Commit();
+        Terminate();
+        saveToLocalStorage();
+
+        dbg('Page exit: suspend_data saved, exit=suspend, Terminated.');
+        console.log('[PTX-SCORM] Page unloading — state saved, session terminated (suspended).');
+    }
+
+    window.addEventListener('beforeunload', function () { handlePageExit(false); });
+
+    // pagehide is the reliable companion: fires on mobile and when Blackboard's
+    // outer frame navigates (which destroys the iframe without firing beforeunload).
+    // event.persisted === true means the page is going into the back-forward cache
+    // (not destroyed), so we skip Terminate() in that case.
+    window.addEventListener('pagehide', function (event) { handlePageExit(event.persisted); });
 
 })();  // end IIFE — no symbols leak into the global scope

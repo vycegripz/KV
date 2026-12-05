@@ -1,0 +1,3118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="dashboard">
+  <meta name="design-style" content="briefing">
+  <title>Louisiana Creole (Kouri-Vini) Interactive Dictionary</title>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Page and surfaces: warm stone-white paper (Briefing) */
+      --background: #faf9f5;
+      --surface-container-low: #ffffff;
+      --surface-container: #f1efe8;
+      --surface-container-high: #e6e2d6;
+
+      /* Ink */
+      --on-surface: #17181a;
+      --on-surface-variant: #56585c;
+
+      /* Rules */
+      --outline: #17181a;
+      --outline-variant: #dedad0;
+
+      /* Accents */
+      --primary: #17181a;
+      --on-primary: #faf9f5;
+      --primary-container: #f2b705;
+      --on-primary-container: #17181a;
+      --secondary: #1f4e5f;
+      --tertiary: #785008;
+      --error: #b42318;
+      --on-error: #ffffff;
+
+      /* Named UI surface & border tokens */
+      --surface-tag-warm: #f5e6c4;
+      --surface-secondary-tint: #e8f1f4;
+      --surface-positive-tint: #e6f2ec;
+      --border-secondary-btn: #c8c4b8;
+      --shadow-focus-ring: rgba(31, 78, 95, 0.22);
+
+      /* Data series */
+      --data-1: #1f4e5f;
+      --data-2: #d99000;
+      --data-3: #2b6e52;
+      --data-4: #b84a39;
+      --data-context: #c4bfb2;
+
+      /* Fonts */
+      --font-headline: 'Source Serif 4', serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.25rem;
+      --rounded-lg: 0.375rem;
+      --rounded-full: 0.25rem;
+
+      /* Style effects */
+      --section-rule: 1.5px solid var(--outline);
+      --card-border: 1px solid var(--outline-variant);
+      --badge-radius: 2px;
+      --heading-tracking: -0.02em;
+      --label-tracking: 0.08em;
+
+      /* Semantic & Focus */
+      --positive: #2b6e52;
+      --warning: #785008;
+      --focus: #1f4e5f;
+
+      /* Type scale (Dashboard / Data Explorer) */
+      --display-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+      --headline-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+      --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-lg);
+      padding: var(--space-lg);
+      max-width: 1200px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Compact Embed Mode overrides */
+    body.is-compact-embed .page-grid {
+      padding: var(--space-md);
+      gap: var(--space-md);
+    }
+    body.is-compact-embed .kpi-section,
+    body.is-compact-embed .footer-sources {
+      display: none;
+    }
+    body.is-compact-embed .title {
+      font-size: var(--headline-size);
+    }
+
+    /* Dossier Header (Briefing Treatment 1 & 2) */
+    .masthead {
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .dossier-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-bottom: var(--section-rule);
+      padding-bottom: var(--space-sm);
+      margin-bottom: var(--space-xs);
+    }
+    .dossier-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .dossier-pill {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--badge-radius);
+      line-height: 1.2;
+    }
+    .dossier-meta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .dossier-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--display-size);
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.08;
+      margin: 0;
+      color: var(--on-surface);
+    }
+    .standfirst {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      color: var(--secondary);
+      margin: 0;
+      max-width: 68ch;
+      line-height: 1.45;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-md);
+      border-radius: var(--rounded);
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 0.875rem;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  color var(--dur-micro) var(--ease-out),
+                  border-color var(--dur-micro) var(--ease-out),
+                  transform var(--dur-micro) var(--ease-out);
+      text-decoration: none;
+    }
+    .btn:active {
+      transform: translateY(1px);
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--secondary);
+      border-color: var(--secondary);
+    }
+    .btn-secondary {
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      border: 1px solid var(--border-secondary-btn);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-container);
+      border-color: var(--outline);
+    }
+    .btn-secondary[aria-pressed="true"] {
+      background: var(--secondary);
+      color: var(--on-primary);
+      border-color: var(--secondary);
+    }
+    .btn-sm {
+      min-height: 36px;
+      padding: var(--space-xs) var(--space-sm);
+      font-size: 0.8125rem;
+    }
+    .btn-compact-target {
+      min-height: 44px;
+    }
+
+    /* Cards & Containers (Briefing Treatment 3 & 5) */
+    .figure-card {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+    }
+    .aside-box {
+      background: var(--surface-container);
+      border-top: var(--section-rule);
+      padding: var(--space-md) var(--space-lg);
+      border-radius: 0 0 var(--rounded-lg) var(--rounded-lg);
+    }
+
+    /* KPI Summary Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    .kpi-card {
+      display: grid;
+      gap: var(--space-xs);
+      align-content: start;
+    }
+    .kpi-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+    }
+    .kpi-value {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+      line-height: 1.1;
+      font-variant-numeric: lining-nums tabular-nums;
+      color: var(--on-surface);
+    }
+    .kpi-note {
+      font-size: 0.8125rem;
+      color: var(--secondary);
+      font-weight: 500;
+    }
+    .kpi-bar-track {
+      height: 6px;
+      background: var(--surface-container);
+      border-radius: var(--badge-radius);
+      overflow: hidden;
+      margin-top: var(--space-xs);
+    }
+    .kpi-bar-fill {
+      height: 100%;
+      background: var(--data-1);
+      transition: width var(--dur-long) var(--ease-out);
+    }
+
+    /* Search & Filter Console */
+    .search-console {
+      display: grid;
+      gap: var(--space-md);
+    }
+    .search-row {
+      display: grid;
+      grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+      gap: var(--space-md);
+      align-items: end;
+    }
+    .field-group {
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .field-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface);
+    }
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .input-icon {
+      position: absolute;
+      left: 0.75rem;
+      color: var(--on-surface-variant);
+      pointer-events: none;
+      display: inline-flex;
+    }
+    .text-input, .select-input {
+      width: 100%;
+      min-height: 44px;
+      background: var(--surface-container-low);
+      border: 1px solid var(--border-secondary-btn);
+      border-radius: var(--rounded);
+      padding: var(--space-xs) var(--space-md);
+      color: var(--on-surface);
+      font-size: 0.9375rem;
+      transition: border-color var(--dur-micro) var(--ease-out),
+                  box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .text-input.has-icon {
+      padding-left: 2.35rem;
+    }
+    .select-input {
+      padding-right: 2rem;
+      cursor: pointer;
+    }
+    .text-input:focus, .select-input:focus {
+      outline: none;
+      border-color: var(--secondary);
+      box-shadow: 0 0 0 3px var(--shadow-focus-ring);
+    }
+
+    /* POS Chips & Alpha Index */
+    .filter-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .filter-chip {
+      min-height: 36px;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      border: 1px solid var(--outline-variant);
+      background: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  color var(--dur-micro) var(--ease-out),
+                  border-color var(--dur-micro) var(--ease-out);
+    }
+    .filter-chip:hover {
+      background: var(--surface-container);
+      border-color: var(--border-secondary-btn);
+    }
+    .filter-chip.is-active {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .filter-chip.is-bookmark-active {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+
+    .alpha-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+      padding-top: var(--space-sm);
+      border-top: 1px solid var(--outline-variant);
+      align-items: center;
+    }
+    .alpha-btn {
+      min-width: 30px;
+      min-height: 30px;
+      padding: 0 var(--space-xs);
+      border: 1px solid transparent;
+      border-radius: var(--badge-radius);
+      background: transparent;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--on-surface-variant);
+      cursor: pointer;
+    }
+    .alpha-btn:hover {
+      background: var(--surface-container);
+      color: var(--on-surface);
+    }
+    .alpha-btn.is-active {
+      background: var(--secondary);
+      color: var(--on-primary);
+    }
+
+    /* Quick-try & Orthography bar */
+    .utility-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding-top: var(--space-sm);
+      border-top: 1px solid var(--outline-variant);
+    }
+    .quick-queries {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .query-link {
+      background: var(--surface-container);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      padding: 0.2rem 0.5rem;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--secondary);
+      cursor: pointer;
+    }
+    .query-link:hover {
+      background: var(--surface-container-high);
+      color: var(--on-surface);
+    }
+
+    /* Orthography Drawer */
+    .ortho-panel {
+      background: var(--surface-container);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .ortho-panel[hidden] {
+      display: none;
+    }
+    .ortho-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+      gap: var(--space-xs);
+    }
+    .ortho-cell {
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      padding: var(--space-xs) var(--space-sm);
+      text-align: left;
+      cursor: pointer;
+      display: grid;
+      gap: 2px;
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  border-color var(--dur-micro) var(--ease-out);
+    }
+    .ortho-cell:hover {
+      background: var(--surface-container-high);
+      border-color: var(--secondary);
+    }
+    .ortho-cell.is-active {
+      background: var(--secondary);
+      color: var(--on-primary);
+      border-color: var(--secondary);
+    }
+    .ortho-cell.is-active .ortho-ipa,
+    .ortho-cell.is-active .ortho-hint {
+      color: var(--on-primary);
+    }
+    .ortho-grapheme {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+    .ortho-ipa {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--secondary);
+    }
+    .ortho-hint {
+      font-size: 0.75rem;
+      color: var(--on-surface-variant);
+    }
+
+    /* Main Explorer Split */
+    .explorer-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .results-column {
+      display: grid;
+      gap: var(--space-md);
+    }
+    .results-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-bottom: var(--section-rule);
+      padding-bottom: var(--space-sm);
+    }
+    .section-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--headline-size);
+      margin: 0;
+      letter-spacing: -0.015em;
+    }
+
+    .entry-list {
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .entry-card-wrap {
+      container-type: inline-size;
+    }
+    .entry-card {
+      width: 100%;
+      text-align: left;
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      cursor: pointer;
+      display: grid;
+      gap: var(--space-xs);
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  border-color var(--dur-micro) var(--ease-out),
+                  transform var(--dur-micro) var(--ease-out);
+    }
+    .entry-card:hover {
+      background: var(--surface-container);
+      border-color: var(--border-secondary-btn);
+    }
+    .entry-card.is-selected {
+      border-color: var(--secondary);
+      box-shadow: inset 4px 0 0 var(--secondary);
+      background: var(--surface-container-low);
+    }
+    .entry-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+    .entry-headword-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-sm);
+    }
+    .entry-headword {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: 1.25rem;
+      color: var(--on-surface);
+    }
+    .entry-ipa {
+      font-family: var(--font-label);
+      font-size: 0.8125rem;
+      color: var(--secondary);
+      background: var(--surface-secondary-tint);
+      padding: 0.1rem 0.4rem;
+      border-radius: var(--badge-radius);
+    }
+    .entry-badges {
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .pos-tag {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: var(--surface-tag-warm);
+      color: var(--tertiary);
+      padding: 0.15rem 0.45rem;
+      border-radius: var(--badge-radius);
+    }
+    .entry-gloss {
+      color: var(--on-surface);
+      font-size: 0.95rem;
+      font-weight: 500;
+    }
+    .entry-example-preview {
+      font-size: 0.85rem;
+      color: var(--on-surface-variant);
+      font-style: italic;
+      border-left: 2px solid var(--outline-variant);
+      padding-left: var(--space-sm);
+      margin-top: 2px;
+    }
+
+    @container (max-width: 400px) {
+      .entry-top {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+
+    .pagination-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding-top: var(--space-sm);
+      border-top: 1px solid var(--outline-variant);
+    }
+
+    /* Right Column: Inspector, Bookmarks, Connection & Embed */
+    .inspector-column {
+      display: grid;
+      gap: var(--space-md);
+      position: sticky;
+      top: var(--space-md);
+    }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-bottom: var(--section-rule);
+      padding-bottom: var(--space-xs);
+      margin-bottom: var(--space-sm);
+    }
+    .index-num {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      color: var(--secondary);
+      margin-right: var(--space-xs);
+    }
+    .detail-headword {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: clamp(1.5rem, 1.2rem + 0.8vw, 1.875rem);
+      line-height: 1.15;
+      margin: 0;
+    }
+    .detail-variants {
+      font-size: 0.875rem;
+      color: var(--on-surface-variant);
+      margin-top: var(--space-xs);
+    }
+    .detail-ipa-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+      margin-top: var(--space-sm);
+    }
+    .detail-senses {
+      margin: var(--space-md) 0;
+      padding-left: var(--space-lg);
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .detail-examples {
+      display: grid;
+      gap: var(--space-sm);
+      margin-top: var(--space-sm);
+    }
+    .example-box {
+      background: var(--background);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      display: grid;
+      gap: 2px;
+    }
+    .example-kv {
+      font-family: var(--font-headline);
+      font-style: italic;
+      font-size: 1rem;
+      color: var(--on-surface);
+    }
+    .example-en {
+      font-size: 0.875rem;
+      color: var(--on-surface-variant);
+    }
+    .detail-meta-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+      padding-top: var(--space-sm);
+      border-top: 1px solid var(--outline-variant);
+      font-size: 0.8125rem;
+    }
+    .related-terms {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+      margin-top: var(--space-sm);
+    }
+
+    /* File dropzone & Embed toolkit */
+    .drop-zone {
+      border: 1.5px dashed var(--secondary);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      background: var(--surface-container-low);
+      display: grid;
+      gap: var(--space-sm);
+      text-align: left;
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .drop-zone.is-dragover {
+      background: var(--surface-secondary-tint);
+    }
+    .status-banner {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      background: var(--surface-positive-tint);
+      color: var(--positive);
+      font-weight: 600;
+    }
+    .status-banner.is-sample {
+      background: var(--surface-tag-warm);
+      color: var(--tertiary);
+    }
+    .status-banner.is-error {
+      background: var(--surface-container-low);
+      color: var(--error);
+      border: 1px solid var(--error);
+    }
+
+    .code-block {
+      background: var(--primary);
+      color: var(--on-primary);
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      line-height: 1.5;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+    }
+
+    .bookmark-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+    .bookmark-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      background: var(--surface-container-low);
+      border: 1px solid var(--border-secondary-btn);
+      border-radius: var(--rounded);
+      padding: 0.25rem 0.5rem;
+      font-size: 0.8125rem;
+      cursor: pointer;
+    }
+    .bookmark-pill:hover {
+      background: var(--surface-container-high);
+    }
+
+    .empty-state {
+      padding: var(--space-xl) var(--space-md);
+      text-align: left;
+      display: grid;
+      gap: var(--space-sm);
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+    }
+
+    .feedback-msg {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--positive);
+      min-height: 1.2em;
+    }
+
+    /* Footer Sources */
+    .footer-sources {
+      border-top: var(--section-rule);
+      padding-top: var(--space-md);
+      font-size: 0.8125rem;
+      color: var(--on-surface-variant);
+      display: grid;
+      gap: var(--space-xs);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 960px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .explorer-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .inspector-column {
+        position: static;
+      }
+      .search-row {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      }
+      .search-row .field-group:first-child {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        grid-template-columns: 1fr;
+        padding: var(--space-sm);
+        gap: var(--space-md);
+      }
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+      .search-row {
+        grid-template-columns: 1fr;
+      }
+      .figure-card, .aside-box {
+        padding: var(--space-md);
+      }
+      .detail-meta-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-grid">
+    <!-- Dossier Header -->
+    <header class="masthead">
+      <div class="dossier-bar">
+        <div class="dossier-left">
+          <span class="dossier-pill">Kouri-Vini Lexicon</span>
+          <span class="dossier-meta" id="header-status-meta">LOUISIANA CREOLE · DICTIONARY.JSON CONNECTOR</span>
+        </div>
+        <div class="dossier-actions">
+          <button type="button" class="btn btn-secondary btn-sm btn-compact-target" id="toggle-ortho-btn" onclick="toggleOrthographyGuide()" aria-expanded="false">
+            IPA &amp; Vowel Guide
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm btn-compact-target" id="toggle-embed-btn" onclick="toggleCompactEmbed()" aria-pressed="false">
+            Textbook Widget View
+          </button>
+        </div>
+      </div>
+      <h1 class="title">Louisiana Creole (Kouri-Vini) Dictionary</h1>
+      <p class="standfirst">
+        Real-time bilingual lookup across Kouri-Vini and English with IPA transcriptions, part-of-speech tags, dialect notes, and PreTeXt / Google Sites embedding.
+      </p>
+    </header>
+
+    <!-- KPI Summary Row -->
+    <section class="kpi-section" aria-label="Lexicon statistics">
+      <div class="kpi-grid">
+        <div class="figure-card kpi-card">
+          <span class="kpi-label">01 · Active Lexicon</span>
+          <div class="kpi-value" id="kpi-total-terms">66</div>
+          <span class="kpi-note" id="kpi-source-note">Source preview (target: 6,583 in dictionary.json)</span>
+          <div class="kpi-bar-track" aria-hidden="true">
+            <div class="kpi-bar-fill" id="kpi-coverage-bar" style="width: 100%;"></div>
+          </div>
+        </div>
+        <div class="figure-card kpi-card">
+          <span class="kpi-label">02 · Matching Entries</span>
+          <div class="kpi-value" id="kpi-matching-terms">66</div>
+          <span class="kpi-note" id="kpi-filter-note">Showing all parts of speech</span>
+        </div>
+        <div class="figure-card kpi-card">
+          <span class="kpi-label">03 · IPA Transcribed</span>
+          <div class="kpi-value" id="kpi-ipa-pct">100%</div>
+          <span class="kpi-note" id="kpi-ipa-count">66 entries with phonetic IPA</span>
+        </div>
+        <div class="figure-card kpi-card">
+          <span class="kpi-label">04 · Study Bookmarks</span>
+          <div class="kpi-value" id="kpi-bookmark-count">0</div>
+          <span class="kpi-note">Saved across sessions via app state</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Search & Filter Console -->
+    <section class="figure-card search-console" aria-label="Dictionary search and filters">
+      <div class="search-row">
+        <div class="field-group">
+          <label class="field-label" for="search-input">Search Kouri-Vini, English, or IPA (diacritic-insensitive)</label>
+          <div class="input-wrap">
+            <span class="input-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </span>
+            <input type="search" id="search-input" class="text-input has-icon" oninput="handleSearchInput()" autocomplete="off" spellcheck="false" aria-describedby="search-hint">
+          </div>
+          <span id="search-hint" class="sr-only">Type in English, Kouri-Vini, or IPA. Accents such as é, è, ò, æ, œ are optional.</span>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="search-dir">Search Scope</label>
+          <select id="search-dir" class="select-input" onchange="handleFilterChange()">
+            <option value="both">Both Languages + IPA</option>
+            <option value="kv">Kouri-Vini Headwords</option>
+            <option value="en">English Definitions</option>
+            <option value="ex">Example Sentences</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="sort-order">Sort Order</label>
+          <select id="sort-order" class="select-input" onchange="handleFilterChange()">
+            <option value="relevance">Best Match</option>
+            <option value="kv-asc">Kouri-Vini (A–Z)</option>
+            <option value="en-asc">English (A–Z)</option>
+          </select>
+        </div>
+
+        <button type="button" class="btn btn-secondary" onclick="resetAllFilters()">Clear Filters</button>
+      </div>
+
+      <!-- Part of Speech Chips -->
+      <div class="filter-strip" role="group" aria-label="Filter by part of speech">
+        <button type="button" class="filter-chip is-active" data-pos="all" onclick="setPosFilter('all')">All POS</button>
+        <button type="button" class="filter-chip" data-pos="n." onclick="setPosFilter('n.')">Noun (n.)</button>
+        <button type="button" class="filter-chip" data-pos="v." onclick="setPosFilter('v.')">Verb (v.)</button>
+        <button type="button" class="filter-chip" data-pos="adj." onclick="setPosFilter('adj.')">Adjective (adj.)</button>
+        <button type="button" class="filter-chip" data-pos="adv." onclick="setPosFilter('adv.')">Adverb (adv.)</button>
+        <button type="button" class="filter-chip" data-pos="phr." onclick="setPosFilter('phr.')">Phrase / Idiom</button>
+        <button type="button" class="filter-chip" data-pos="gram." onclick="setPosFilter('gram.')">Grammar &amp; TAM</button>
+        <button type="button" class="filter-chip" id="bookmark-filter-btn" onclick="toggleBookmarkFilter()">Bookmarked Only</button>
+      </div>
+
+      <!-- Alphabet Jump Strip -->
+      <div class="alpha-bar" id="alpha-bar" role="group" aria-label="Filter by starting letter"></div>
+
+      <!-- Quick Sample Queries -->
+      <div class="utility-strip">
+        <div class="quick-queries">
+          <span class="dossier-meta">Quick Lookup:</span>
+          <button type="button" class="query-link" onclick="runSampleQuery('sinngo')">sinngo</button>
+          <button type="button" class="query-link" onclick="runSampleQuery('sipriyær')">sipriyær</button>
+          <button type="button" class="query-link" onclick="runSampleQuery('astèr')">astèr</button>
+          <button type="button" class="query-link" onclick="runSampleQuery('kléré')">kléré</button>
+          <button type="button" class="query-link" onclick="runSampleQuery('roux')">roux</button>
+          <button type="button" class="query-link" onclick="runSampleQuery('té')">té (past)</button>
+          <button type="button" class="query-link" onclick="runSampleQuery('apé')">apé (progressive)</button>
+        </div>
+        <span class="dossier-meta" id="active-grapheme-status"></span>
+      </div>
+
+      <!-- Collapsible Orthography & IPA Vowel Strip -->
+      <div class="ortho-panel" id="ortho-panel" hidden>
+        <div class="panel-header">
+          <div>
+            <span class="index-num">GUIDE</span>
+            <strong>Kouri-Vini Vowel Orthography &amp; IPA Reference</strong>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="clearGraphemeFilter()">Reset Sound Filter</button>
+        </div>
+        <p style="margin:0; font-size:0.875rem; color:var(--on-surface-variant);">
+          Click any vowel grapheme from the Louisiana Creole Orthography Guide to filter entries containing that sound.
+        </p>
+        <div class="ortho-grid" id="ortho-grid"></div>
+      </div>
+    </section>
+
+    <!-- Main Two-Column Explorer -->
+    <main class="explorer-layout">
+      <!-- Left: Searchable Results -->
+      <section class="results-column" aria-label="Dictionary entries">
+        <div class="results-header">
+          <h2 class="section-title" id="results-heading">Lexicon Entries</h2>
+          <span class="dossier-meta" id="results-range-label">Showing 1–30</span>
+        </div>
+
+        <div class="entry-list" id="entry-list" role="list"></div>
+
+        <div class="pagination-bar" id="pagination-bar">
+          <button type="button" class="btn btn-secondary btn-sm" id="prev-page-btn" onclick="changePage(-1)">Previous</button>
+          <span class="dossier-meta" id="page-indicator">Page 1 of 1</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="next-page-btn" onclick="changePage(1)">Next</button>
+        </div>
+      </section>
+
+      <!-- Right: Detail Inspector, Bookmarks & Embed Connection -->
+      <aside class="inspector-column" aria-label="Entry inspector and dictionary connection">
+        <!-- 01. Entry Deep-Dive -->
+        <section class="figure-card" id="detail-panel" aria-live="polite">
+          <div class="panel-header">
+            <span><span class="index-num">01</span><strong>Entry Inspector</strong></span>
+            <button type="button" class="btn btn-secondary btn-sm" id="detail-bookmark-btn" onclick="toggleSelectedBookmark()">
+              Save Bookmark
+            </button>
+          </div>
+          <div id="detail-content"></div>
+        </section>
+
+        <!-- 02. Study Bookmarks -->
+        <section class="aside-box">
+          <div class="panel-header">
+            <span><span class="index-num">02</span><strong>Study List</strong></span>
+            <div style="display:flex; gap:var(--space-xs);">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="exportBookmarksCsv()">Export CSV</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="clear-bookmarks-btn" onclick="clearBookmarks(this)">Clear</button>
+            </div>
+          </div>
+          <div id="bookmark-list" class="bookmark-list"></div>
+          <div class="feedback-msg" id="bookmark-feedback" aria-live="polite"></div>
+        </section>
+
+        <!-- 03. dictionary.json Connector & PreTeXt / Google Sites Embed -->
+        <section class="aside-box">
+          <div class="panel-header">
+            <span><span class="index-num">03</span><strong>Connect dictionary.json &amp; Embed</strong></span>
+          </div>
+
+          <div id="connection-banner" class="status-banner is-sample" style="margin-bottom: var(--space-sm);">
+            <span id="connection-status-text">Using 66-term built-in source preview (./dictionary.json not found locally)</span>
+          </div>
+
+          <div class="drop-zone" id="json-drop-zone">
+            <div class="field-group">
+              <label class="field-label" for="json-file-input">Load Local dictionary.json (up to 6,583+ terms)</label>
+              <input type="file" id="json-file-input" accept=".json,application/json" onchange="handleJsonFileSelect(event)" style="font-size:0.8125rem;">
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:var(--space-xs);">
+              <button type="button" class="btn btn-primary btn-sm" onclick="retryRelativeFetch()">Reconnect ./dictionary.json</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="restoreBuiltInSample()">Restore Source Preview</button>
+            </div>
+            <div class="feedback-msg" id="loader-feedback" aria-live="polite"></div>
+          </div>
+
+          <div style="margin-top: var(--space-md); display:grid; gap:var(--space-sm);">
+            <div class="filter-strip" role="group" aria-label="Embed platform code">
+              <button type="button" class="filter-chip is-active" id="tab-pretext" onclick="setEmbedTab('pretext')">PreTeXt XML</button>
+              <button type="button" class="filter-chip" id="tab-gsites" onclick="setEmbedTab('gsites')">Google Sites</button>
+              <button type="button" class="filter-chip" id="tab-schema" onclick="setEmbedTab('schema')">JSON Schema</button>
+            </div>
+            <pre class="code-block" id="embed-code-block"></pre>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:var(--space-sm);">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="copyEmbedCode()">Copy Snippet</button>
+              <span class="feedback-msg" id="embed-feedback" aria-live="polite"></span>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- Sources Footer -->
+    <footer class="footer-sources">
+      <strong>Lexical &amp; Linguistic Sources</strong>
+      <span>
+        Built-in preview entries and orthography are grounded in Valdman et al. (<em>Dictionary of Louisiana Creole</em>), Thomas A. Klingler (<em>Pointe Coupee Parish Creole</em> &amp; <em>Ti Liv Kreyol Vocab</em>), Ingrid Neumann-Holzschuh (<em>Le créole de Breaux Bridge</em> &amp; <em>Textes anciens en créole louisianais</em>), APiCS Online Structure Dataset 53 (Klingler &amp; Neumann-Holzschuh), Alcée Fortier (<em>Louisiana Folk-Tales</em>), the <em>Guide to Louisiana Creole Orthography</em>, and contemporary Kouri-Vini texts.
+      </span>
+    </footer>
+  </div>
+
+  <api-shim></api-shim>
+
+  <script>
+    /* Grounded Louisiana Creole (Kouri-Vini) Sample Lexicon */
+    const BUILTIN_LEXICON = [
+      {
+        id: `sinngo`,
+        headword: `sinngo`,
+        variants: [`sinnggo`],
+        ipa: `[siŋgo, singgo]`,
+        pos: `n., v.`,
+        posCategory: `n.`,
+        english: [`nap`, `to doze, (take a) nap`],
+        examples: [
+          { kv: `Alon pren in sinnggo.`, en: `Let's take a nap.` },
+          { kv: `Mo t'apé sinnggo.`, en: `I was taking a nap.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`té`, `apé`, `koushé`]
+      },
+      {
+        id: `sinme`,
+        headword: `sinmé, sinm`,
+        variants: [`senmé`],
+        ipa: `[sɛ̃me]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to sow, plant`, `to dump`],
+        examples: [
+          { kv: `To pasé in kiltivatè endan la ouvè li, la senmé tô lagrenn.`, en: `You go over it with a plow to open it up, then you plant your seeds.` },
+          { kv: `T'apé senmé latèr o lon d shmin.`, en: `You're dumping dirt along the road.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`klærsi`, `koton`]
+      },
+      {
+        id: `sipriyaer`,
+        headword: `sipriyær`,
+        variants: [`sipriyèr`],
+        ipa: `[siprijæʁ]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`cypress swamp, cypress forest`],
+        examples: [
+          { kv: `Ina de moun ki pèl ça in sipriyèr, pey ba, yé gin tou kalité d nom pou li.`, en: `There are some people who call it a cypress forest, or a lowlands, there are all kinds of names for it.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`sipré`, `ina`]
+      },
+      {
+        id: `sipre`,
+        headword: `sipré`,
+        variants: [],
+        ipa: `[sipʁe]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`Eastern red cedar`],
+        examples: [
+          { kv: `Mô shifòròb çé fé avèk sipré. Mo mèt mô linj endan-la.`, en: `My dresser is made of cedar. I put my clothes in there.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`sipriyær`]
+      },
+      {
+        id: `siro`,
+        headword: `siro`,
+        variants: [],
+        ipa: `[siʁo]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`syrup`, `molasses`, `womanizer, skirt chaser`, `elderberry tree`, `bramble, blackberry bush`],
+        examples: [
+          { kv: `Yé ashté in siro, le mèm siro ça yé sèrv pou fé dipin.`, en: `They bought syrup, the same syrup they used to make bread.` },
+          { kv: `In kousayèr, in siro, in nonm dou ki linm le fenm... Çé pa in konpliman.`, en: `A skirt chaser, a womanizer, a man who likes the ladies... That's not a compliment.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`ashte`, `rou`]
+      },
+      {
+        id: `sifle`,
+        headword: `siflé, sif`,
+        variants: [],
+        ipa: `[sifle, sif]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to whistle`],
+        examples: [
+          { kv: `Mèt-d-ékòl-la li gin in ti siflé é kan li sif, piti-yé arèt helayé.`, en: `The school teacher has a whistle, and when he whistles, the children stop yelling.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`gin`, `la`]
+      },
+      {
+        id: `sis`,
+        headword: `sis`,
+        variants: [],
+        ipa: `[sis]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`six, 6`],
+        examples: [
+          { kv: `Nou té gin marshé apèpré sis mil tou le jou pou vini lékòl.`, en: `We had to walk about six miles to school every day.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`sinkant`, `gin`]
+      },
+      {
+        id: `sise`,
+        headword: `sisé, sis`,
+        variants: [],
+        ipa: `[sise, sis]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to suck`],
+        examples: [
+          { kv: `In lablèt a rantré dan tô poulayé chwé tô poulyé é sisé yé disan.`, en: `A mink will go into the henhouse to kill your chickens and suck their blood.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`va`]
+      },
+      {
+        id: `si-to-ple`,
+        headword: `si to plé, si vou plé`,
+        variants: [],
+        ipa: `[si to ple, si vu ple]`,
+        pos: `int.`,
+        posCategory: `phr.`,
+        english: [`please`],
+        examples: [
+          { kv: `Asi vou, si vou plé.`, en: `Please sit down.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`mo`]
+      },
+      {
+        id: `si-telmen`,
+        headword: `(si) tèlmen`,
+        variants: [`sitèf`, `telmɛ̃`],
+        ipa: `[si tɛlmɑ̃]`,
+        pos: `adv.`,
+        posCategory: `adv.`,
+        english: [`so`, `so much, so many`],
+        examples: [
+          { kv: `Mo té si-tèlman kolèr, mo té firyé.`, en: `I was so angry, I was furious.` },
+          { kv: `Inavé si-tèlman moun, mo té pa kapab rekònèt li.`, en: `There were so many people I couldn't recognize him.` }
+        ],
+        source: `Ti Liv Kreyol Vocab; Breaux Bridge`,
+        related: [`ina`, `té`]
+      },
+      {
+        id: `sud`,
+        headword: `sud`,
+        variants: [`sid`],
+        ipa: `[syd, sid]`,
+        pos: `n., adj.`,
+        posCategory: `n.`,
+        english: [`south`],
+        examples: [
+          { kv: `Le zwa é kanar çé pasé, yé t'apé kouri dan la sid ayou çé té pli sho.`, en: `The geese and ducks went away, they flew south where it was warmer.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`kouri`]
+      },
+      {
+        id: `supoze`,
+        headword: `supozé, supòz`,
+        variants: [`sipozé`, `spozé`],
+        ipa: `[sypoze, sypɔz]`,
+        pos: `v., aux.`,
+        posCategory: `v.`,
+        english: [`to be supposed to`, `must, is reputed to be`, `to suppose`],
+        examples: [
+          { kv: `Yé spozé pou maryéd an Jwin.`, en: `They're supposed to get married in June.` },
+          { kv: `Mo sipòz li la.`, en: `I suppose that he is there.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`gin`]
+      },
+      {
+        id: `sin`,
+        headword: `siñ`,
+        variants: [`sign`],
+        ipa: `[siɲ]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`sign, indication`],
+        examples: [
+          { kv: `Çé sign livèr pa lwin.`, en: `That is a sign that winter is not far off.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: []
+      },
+      {
+        id: `sinkant`,
+        headword: `sinkant`,
+        variants: [],
+        ipa: `[sɛ̃kãt]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`fifty, 50`],
+        examples: [
+          { kv: `Yé té proshen sinkant dan yé.`, en: `There were about fifty of them.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`sis`]
+      },
+      {
+        id: `paerswa`,
+        headword: `(a)pærswa`,
+        variants: [`pèrswa`],
+        ipa: `[apæʁswa, pɛʁswa]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to see, notice`],
+        examples: [
+          { kv: `Kan lonm-la pèrswa ke Lapin té monjé le shou, la li mèt in ti nomm koltar.`, en: `When the man noticed that Rabbit was eating his cabbage, he set up a little man made of tar.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`wa`, `gade`]
+      },
+      {
+        id: `apik`,
+        headword: `apik`,
+        variants: [],
+        ipa: `[apik]`,
+        pos: `adj.`,
+        posCategory: `adj.`,
+        english: [`steep`],
+        examples: [
+          { kv: `In bit latè, apik? Apik çé kan li gran, pwinti.`, en: `A hill that's steep? Steep is when it's big, pointed.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: []
+      },
+      {
+        id: `apiye`,
+        headword: `apiyé`,
+        variants: [`apiyer`],
+        ipa: `[apije]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to lean against`, `to hold up, support`],
+        examples: [
+          { kv: `No té las e no apiyé kont la baryèr-la.`, en: `We were tired and we leaned against the fence.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`la`]
+      },
+      {
+        id: `aporte`,
+        headword: `aporté`,
+        variants: [],
+        ipa: `[apɔʁte]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to bring, carry`],
+        examples: [
+          { kv: `Le katolik, ye konné gin de ranmo, i fe la mès é yé bini le foey, é to aport ça koté twa.`, en: `Catholics have palm branches, say a mass to bless the leaves, and then you take them home with you.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`gin`]
+      },
+      {
+        id: `lapotike`,
+        headword: `(l)apotike`,
+        variants: [`lapotikèr`],
+        ipa: `[lapotike, lapotikɛʁ]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`pharmacist, apothecary`],
+        examples: [
+          { kv: `Kan to kouri koté lapotikèr, ça çé li ki ranj medikaman.`, en: `When you go to the pharmacist, he's the one who prepares the medicine.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`kouri`]
+      },
+      {
+        id: `aproshan`,
+        headword: `aproshan`,
+        variants: [],
+        ipa: `[apʁoʃɑ̃]`,
+        pos: `adv.`,
+        posCategory: `adv.`,
+        english: [`about, approximately, around`],
+        examples: [
+          { kv: `Pitit-yé jus aproshan pou gin on volé.`, en: `The children are just about to get a spanking.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`gin`]
+      },
+      {
+        id: `aranj`,
+        headword: `aranj`,
+        variants: [],
+        ipa: `[aʁɑ̃ʒ]`,
+        pos: `adv.`,
+        posCategory: `adv.`,
+        english: [`no matter, regardless of`, `So what? I don't care`],
+        examples: [
+          { kv: `Pa fé ça, non, la kasé. To di, 'Aranj?'`, en: `'Don't do that, it'll break.' You say, 'So what?'` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: []
+      },
+      {
+        id: `larozwa`,
+        headword: `(l)arozwa`,
+        variants: [`arozwa`],
+        ipa: `[laʁozwa]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`watering can`],
+        examples: [
+          { kv: `Mo t ap rozé mo plant-yé é in larozwa.`, en: `I was watering my plants with a watering can.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`avek`]
+      },
+      {
+        id: `asire`,
+        headword: `asiré`,
+        variants: [`assiré`],
+        ipa: `[asiʁe]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to assure`, `to insure`],
+        examples: [
+          { kv: `Mwa asire mo lamezon. Lasirans va péyé si to lamézon brilé.`, en: `I insured my house. The insurance will pay if your house burns down.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`va`]
+      },
+      {
+        id: `kiyere`,
+        headword: `kiyéré`,
+        variants: [`kiliriyé`, `kirelyé`],
+        ipa: `[kijeʁe, kiliʁije]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`spoonful`],
+        examples: [
+          { kv: `Bwa de kiyeré kat fwa von to koushé.`, en: `Drink four spoonfuls of that before you go to bed.` },
+          { kv: `Mam té don mwa on kiliriyé lanizèt.`, en: `Mom would give me a spoonful of anisette.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`roubarb`]
+      },
+      {
+        id: `kizinnyaer`,
+        headword: `kizinnyær`,
+        variants: [`kisinière`],
+        ipa: `[kizinjæʁ]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`cook`],
+        examples: [
+          { kv: `Eune jou kisinière la dit, li vé pas fait dinin.`, en: `One day the cook said that she didn't want to make dinner.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`ole`]
+      },
+      {
+        id: `klak`,
+        headword: `klak`,
+        variants: [`clac`],
+        ipa: `[klak]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`hit, blow, slap`],
+        examples: [
+          { kv: `Bête la fou li ain clac... Et, dans yé ti lamain, chacaine té donné ain clac.`, en: `The animal struck him... and in their little hands, each one gave a slap.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`roke`]
+      },
+      {
+        id: `klere`,
+        headword: `kléré`,
+        variants: [`cléré`, `clêrê`],
+        ipa: `[kleʁe]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to shine`, `to look at`],
+        examples: [
+          { kv: `Mirwa deyo apé kleré drwat dan mo zye.`, en: `The mirror outside is shining right in my eyes.` },
+          { kv: `So jié té apé cléré on ein gro popa carancro li té jouké on ein vié dibois sec.`, en: `His eyes were looking at a big old buzzard perched on a dry old tree.` }
+        ],
+        source: `Ti Liv Kreyol Vocab; Textes Anciens`,
+        related: [`gade`, `laklaerte`]
+      },
+      {
+        id: `klaerinnet`,
+        headword: `klærinnèt`,
+        variants: [`klèrinèt`],
+        ipa: `[klæʁinɛt]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`clarinet`],
+        examples: [
+          { kv: `Yé té konné jouwé yé-chènn muzik, jwé le viyélon, té gin yé kordinèt, klèrinèt, tanmbou, kordeyon.`, en: `They used to play their own music, they played the violin, they had trumpets, clarinets, drums, accordions.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: []
+      },
+      {
+        id: `klaersi`,
+        headword: `klærsi`,
+        variants: [`klèsi`, `klarisyé`],
+        ipa: `[klæʁsi]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to clarify (juice)`, `to clear up (weather)`, `to scrape, thin out (cotton, corn)`],
+        examples: [
+          { kv: `Kan to plant koton to pann lagrènn-yé tou dilon. La kan yé lèv yé lèv épé. La, ifo skrép té é klèsi li.`, en: `When you plant cotton you plant it all along. When it grows in thick, you scrape it to thin it out.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`sinme`]
+      },
+      {
+        id: `laklaerte`,
+        headword: `(la)klærté`,
+        variants: [`klèrté`, `klarté`],
+        ipa: `[laklæʁte]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`something obvious`, `light`],
+        examples: [
+          { kv: `É kan mo vini koné, çé té in klèrté.`, en: `And when I came to know that, it was obvious.` },
+          { kv: `Mo té wa in klarté.`, en: `I saw a light.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`klere`, `wa`]
+      },
+      {
+        id: `gombo-klo`,
+        headword: `gombo klo`,
+        variants: [],
+        ipa: `[gɔ̃bo klo]`,
+        pos: `n. phr.`,
+        posCategory: `phr.`,
+        english: [`okra`],
+        examples: [
+          { kv: `Tou gonmbo to fé to gin fé twa in ti rou.`, en: `For every gumbo you make, you have to put in a little roux.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`rou`]
+      },
+      {
+        id: `laklosh`,
+        headword: `(la)klòsh`,
+        variants: [`klòsh`],
+        ipa: `[laklɔʃ]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`bell`, `blister`],
+        examples: [
+          { kv: `Yé sonné laklòsh pou lékol komansé.`, en: `They rang the bell for school to begin.` },
+          { kv: `Mo gin in gros klòsh en mo pyé.`, en: `I have a big blister on my foot.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: []
+      },
+      {
+        id: `kobi`,
+        headword: `kobi`,
+        variants: [],
+        ipa: `[kobi]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to dent`],
+        examples: [
+          { kv: `Yèr kan t e parti, t e touné tro kour, mè to kobi fin disu ton shar.`, en: `Yesterday when you were leaving you cut it too short and you dented the fender of your car.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: []
+      },
+      {
+        id: `koshe`,
+        headword: `koshé`,
+        variants: [],
+        ipa: `[koʃe]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`coachman, driver`],
+        examples: [
+          { kv: `Çé té in gro koshé ke t ap galopé bus-la.`, en: `It was a big coachman who was running the bus.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: []
+      },
+      {
+        id: `koshon-maron`,
+        headword: `koshon maron`,
+        variants: [`cochon marron`],
+        ipa: `[koʃɔ̃ maʁɔ̃]`,
+        pos: `n. phr.`,
+        posCategory: `phr.`,
+        english: [`wild boar, wild hog`],
+        examples: [
+          { kv: `Cochon marron connin où yé frotté.`, en: `The wild hog knows on what tree he must rub himself.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`frote`]
+      },
+      {
+        id: `rof`,
+        headword: `ròf`,
+        variants: [],
+        ipa: `[rɔf]`,
+        pos: `adj.`,
+        posCategory: `adj.`,
+        english: [`rough (texture or wiry hair)`],
+        examples: [
+          { kv: `Na plin milat ki ròf, konm mwin.`, en: `There are lots of mulattoes who are rough, like me.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: []
+      },
+      {
+        id: `rok`,
+        headword: `rok`,
+        variants: [],
+        ipa: `[rɔk]`,
+        pos: `adj.`,
+        posCategory: `adj.`,
+        english: [`hoarse`],
+        examples: [
+          { kv: `To trapé lakroup. To tous for é to pa konné parlé byin. To lavwa rok.`, en: `You've caught the croup. You're coughing loud and you can't speak well. Your voice is hoarse.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`pale`]
+      },
+      {
+        id: `roke`,
+        headword: `roké`,
+        variants: [],
+        ipa: `[rɔke]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to strike, hit`],
+        examples: [
+          { kv: `Èski vié sorshièr la roké to la tête?`, en: `Did the old witch hit you in the head?` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`klak`]
+      },
+      {
+        id: `romenn`,
+        headword: `romènn`,
+        variants: [],
+        ipa: `[rɔmɛn]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`dress`],
+        examples: [
+          { kv: `To gin in paltron pou fé in romènn konm t olé li.`, en: `You have a pattern to make a dress as you want it.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`ole`]
+      },
+      {
+        id: `ron`,
+        headword: `ron`,
+        variants: [],
+        ipa: `[rɔ̃]`,
+        pos: `adj., n.`,
+        posCategory: `adj.`,
+        english: [`round`, `circle`, `tour`, `round (in a dance)`, `argument, dispute, quarrel`],
+        examples: [
+          { kv: `La-rjan pa fé pou seré. Çé pou ça yé ron, pou roulé.`, en: `Money is not made to be saved. That is why coins are round, so they can roll.` },
+          { kv: `Mo té deja in ron avèk la fenm-la.`, en: `I've already had a round with that woman.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`avek`]
+      },
+      {
+        id: `rondin`,
+        headword: `rondin`,
+        variants: [],
+        ipa: `[rɔ̃dɛ̃]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`stick`],
+        examples: [
+          { kv: `Ça fé mo prenn mo rondin é mo parti.`, en: `So I took my stick and I left.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: []
+      },
+      {
+        id: `ronfle`,
+        headword: `ronflé`,
+        variants: [],
+        ipa: `[rɔ̃fle]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to snore`, `to whirr, hum`, `to purr`],
+        examples: [
+          { kv: `Li pèshé man dormi a fors li ronflé.`, en: `I couldn't sleep, he snored so much.` },
+          { kv: `Nonm la tann li ronflé konm in shat.`, en: `The man heard it purring like a cat.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: []
+      },
+      {
+        id: `rosinyol`,
+        headword: `ròsinyòl`,
+        variants: [`rossignol`],
+        ipa: `[rɔsiɲɔl]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`nightingale`],
+        examples: [
+          { kv: `Kashé dan la barbe espagnol, ki sa qui apé shanté là? Mo konnin, se pas rossignol.`, en: `Hidden in the Spanish moss, who's that who's singing there? I know it's not the nightingale.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`ape`]
+      },
+      {
+        id: `rou`,
+        headword: `rou`,
+        variants: [`rou gra`, `rou sèk`],
+        ipa: `[ru]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`roux (flour browned in fat or dry-toasted, used to thicken gumbo and court-bouillon)`],
+        examples: [
+          { kv: `Tou gonmbo to fé to gin fé twa in ti rou.`, en: `For every gumbo you make, you have to put in a little roux.` },
+          { kv: `Mo fé mwin in rou sèk.`, en: `I make a dry roux.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`gombo-klo`]
+      },
+      {
+        id: `larou`,
+        headword: `(la)rou`,
+        variants: [],
+        ipa: `[laru]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`wheel`],
+        examples: [
+          { kv: `In wagon gin de rou; in trènno na pa.`, en: `A wagon has wheels, a sled doesn't.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`ina`]
+      },
+      {
+        id: `rouj`,
+        headword: `rouj`,
+        variants: [],
+        ipa: `[ruʒ]`,
+        pos: `adj.`,
+        posCategory: `adj.`,
+        english: [`red`],
+        examples: [
+          { kv: `Si to jis toushé in tal froumi rouj, yé va sorti é grimpé apré twa é mord twa.`, en: `If you just touch a red ant hill, they'll come out and climb on you and bite you.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`fromi`, `rouj-a-babinn`]
+      },
+      {
+        id: `rouj-a-babinn`,
+        headword: `rouj a babinn`,
+        variants: [`durouj lalèv`],
+        ipa: `[ruʒ a babin]`,
+        pos: `n. phr.`,
+        posCategory: `phr.`,
+        english: [`lipstick`],
+        examples: [
+          { kv: `Li mè rouj a babinn desi so lèv-yé.`, en: `She put lipstick on her lips.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`rouj`]
+      },
+      {
+        id: `roubarb`,
+        headword: `roubarb`,
+        variants: [],
+        ipa: `[rubaʁb]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`rhubarb`],
+        examples: [
+          { kv: `La to prenn de ti kirelyé roubarb é to mèl li avèk la farinn.`, en: `Then you take some teaspoonfuls of rhubarb and you mix it with flour.` }
+        ],
+        source: `Ti Liv Kreyol Vocab`,
+        related: [`kiyere`]
+      },
+      {
+        id: `fromaj`,
+        headword: `fromaj`,
+        variants: [`la tèt fromaj`],
+        ipa: `[fʁomaʒ]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`hog's head cheese`],
+        examples: [
+          { kv: `Yé té fé la tèt fromaj apré bouchri-la.`, en: `They made hog's head cheese after the boucherie.` }
+        ],
+        source: `Pointe Coupee Parish (Klingler)`,
+        related: []
+      },
+      {
+        id: `frote`,
+        headword: `frote, fròt`,
+        variants: [`frotté`],
+        ipa: `[fʁote, fʁɔt]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to rub`],
+        examples: [
+          { kv: `Cochon marron connin où yé frotté.`, en: `The wild hog knows on what tree he must rub himself.` }
+        ],
+        source: `Pointe Coupee Parish (Klingler)`,
+        related: [`froubi`, `koshon-maron`]
+      },
+      {
+        id: `froubi`,
+        headword: `froubi`,
+        variants: [],
+        ipa: `[fʁubi]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to scrub`],
+        examples: [
+          { kv: `Mo té senti shadron-layé apé froubi mô lapo.`, en: `I felt the thistles scrubbing my skin.` }
+        ],
+        source: `Pointe Coupee Parish (Klingler); Koushma`,
+        related: [`frote`, `la`]
+      },
+      {
+        id: `fwa`,
+        headword: `fwa`,
+        variants: [`fwa-sa-la`, `de fwa`, `kek-fwa`],
+        ipa: `[fwa]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`time, occasion (fwa-sa-la: this time; de fwa: sometimes)`],
+        examples: [
+          { kv: `Bwa de kiyeré kat fwa von to koushé.`, en: `Drink four spoonfuls of that before you go to bed.` }
+        ],
+        source: `Pointe Coupee Parish (Klingler)`,
+        related: [`kiyere`]
+      },
+      {
+        id: `fwaye`,
+        headword: `fwaye, fòye`,
+        variants: [],
+        ipa: `[fwaje, fɔje]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`fireplace, hearth`],
+        examples: [
+          { kv: `Fwaye-la té sho dan livèr.`, en: `The fireplace was warm in winter.` }
+        ],
+        source: `Pointe Coupee Parish (Klingler)`,
+        related: []
+      },
+      {
+        id: `gade`,
+        headword: `gade, garde, gard, ga`,
+        variants: [`gaddé`, `gade pou`],
+        ipa: `[gade, gaʁd, ga]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to look, watch; appear`, `to keep`, `gade pou: to look for`],
+        examples: [
+          { kv: `Çé té dir pou gaddé mô zyé-yé ouvèr.`, en: `It was hard to keep my eyes open.` }
+        ],
+        source: `Pointe Coupee Parish (Klingler); Koushma`,
+        related: [`klere`, `wa`]
+      },
+      {
+        id: `aswa`,
+        headword: `aswa, aswo`,
+        variants: [],
+        ipa: `[aswa, aswo]`,
+        pos: `adv.`,
+        posCategory: `adv.`,
+        english: [`tonight`],
+        examples: [
+          { kv: `Nou va kouri aswa.`, en: `We will go tonight.` }
+        ],
+        source: `Pointe Coupee Parish (Klingler)`,
+        related: [`kouri`, `aster`]
+      },
+      {
+        id: `ashte`,
+        headword: `ashté, azet`,
+        variants: [`achté`],
+        ipa: `[aʃte, azɛt]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to buy`],
+        examples: [
+          { kv: `Yé ashté in siro, le mèm siro ça yé sèrv pou fé dipin.`, en: `They bought syrup, the same syrup they used to make bread.` }
+        ],
+        source: `Pointe Coupee Parish (Klingler); Ti Liv Kreyol`,
+        related: [`siro`]
+      },
+      {
+        id: `avek`,
+        headword: `ave, avèk, avek, e`,
+        variants: [],
+        ipa: `[ave, avɛk, e]`,
+        pos: `prep., conj.`,
+        posCategory: `gram.`,
+        english: [`with`, `and`],
+        examples: [
+          { kv: `Ye pole pale avèk nouzòt.`, en: `They don't want to talk to us.` },
+          { kv: `Compair Bouki pran son pagnê avê so la pioce.`, en: `Brer Bouki took his basket with his pickaxe.` }
+        ],
+        source: `Pointe Coupee; Texas Creole Survey; Textes Anciens`,
+        related: [`ole`, `pale`]
+      },
+      {
+        id: `ole`,
+        headword: `olé, oulé, ol`,
+        variants: [`pole (pa + olé)`],
+        ipa: `[ole, ule, pole]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to want (negative: p'olé / pole, don't want)`],
+        examples: [
+          { kv: `M'olé parlé.`, en: `I want to speak.` },
+          { kv: `Pèrsonn té p'olé édé mò ni guéri mò.`, en: `Nobody wanted to help me or heal me.` }
+        ],
+        source: `Grammar Rules; Koushma; Texas Creole Survey`,
+        related: [`bezwèn`, `pale`]
+      },
+      {
+        id: `bezwèn`,
+        headword: `bezwèn, bezwin`,
+        variants: [],
+        ipa: `[bezwɛ̃]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to need`],
+        examples: [
+          { kv: `Mo bezwèn wa li.`, en: `I need to see him.` },
+          { kv: `Li bezwin manjé.`, en: `He needs to eat.` }
+        ],
+        source: `Grammar Rules; Texas Creole Survey`,
+        related: [`ole`, `gin`, `wa`]
+      },
+      {
+        id: `gin`,
+        headword: `gin, gen, gagnin`,
+        variants: [`gin pou`, `gɛ̃`],
+        ipa: `[gɛ̃, gɑ̃ɲɛ̃]`,
+        pos: `v., aux.`,
+        posCategory: `v.`,
+        english: [`to have`, `gin pou: to have to, must`],
+        examples: [
+          { kv: `Li gin pou wa.`, en: `He has to see.` },
+          { kv: `Mo gɛ̃ pu wa li.`, en: `I have to see him.` },
+          { kv: `Nou gin bwa.`, en: `We have to drink.` }
+        ],
+        source: `Grammar Rules; Texas Creole Survey; Fortier`,
+        related: [`bezwèn`, `ina`, `wa`]
+      },
+      {
+        id: `wa`,
+        headword: `wa, waɾ, oua`,
+        variants: [`war`],
+        ipa: `[wa, waʁ]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to see`],
+        examples: [
+          { kv: `Mo té wa in klarté.`, en: `I saw a light.` },
+          { kv: `Mo bezwèn wa li.`, en: `I need to see him.` }
+        ],
+        source: `Texas Creole Survey; Fortier; Ti Liv Kreyol`,
+        related: [`gade`, `klere`]
+      },
+      {
+        id: `pale`,
+        headword: `palé, pal, parlé`,
+        variants: [],
+        ipa: `[pale, pal, paʁle]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to speak, talk`],
+        examples: [
+          { kv: `O wè, nou tou parl kreyòl isit.`, en: `Oh yes, we all speak Creole here.` },
+          { kv: `Ina pa bokou deu jœnn, ye kanpran, me ye pal pa bokou.`, en: `There aren't many young people; they understand, but they don't speak much.` }
+        ],
+        source: `Pointe Coupee Interview (Klingler)`,
+        related: [`kreyol`, `ole`]
+      },
+      {
+        id: `ina`,
+        headword: `ina, ena, na`,
+        variants: [`inavé`, `enavé`],
+        ipa: `[ina, ena, na]`,
+        pos: `v. impers.`,
+        posCategory: `gram.`,
+        english: [`there is, there are (past: inavé / enavé)`],
+        examples: [
+          { kv: `Ina plen dumonn ki parl kreyòl antour isit-la.`, en: `There are plenty of people who speak Creole around here.` },
+          { kv: `Inavé si-tèlman moun, mo té pa kapab rekònèt li.`, en: `There were so many people I couldn't recognize him.` }
+        ],
+        source: `Pointe Coupee; Textes Anciens`,
+        related: [`gin`, `pale`]
+      },
+      {
+        id: `aster`,
+        headword: `astè, astœr`,
+        variants: [`aster`, `c'thêre`],
+        ipa: `[astɛ, astœʁ]`,
+        pos: `adv.`,
+        posCategory: `adv.`,
+        english: [`now, at present`],
+        examples: [
+          { kv: `Mo vomye pa fé sa astèr.`, en: `I'd better not do that now.` }
+        ],
+        source: `Guide to Orthography; Breaux Bridge`,
+        related: [`aswa`, `loer`]
+      },
+      {
+        id: `loer`,
+        headword: `lœr, lèr`,
+        variants: [],
+        ipa: `[lœʁ, lɛʁ]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`hour, time`, `air`],
+        examples: [
+          { kv: `Ékan lalinn té apparèt é lèr frèt té vini...`, en: `When the moon appeared and the cold air came...` }
+        ],
+        source: `Guide to Orthography; Koushma`,
+        related: [`aster`, `fwa`]
+      },
+      {
+        id: `kouri`,
+        headword: `kouri`,
+        variants: [`couri`],
+        ipa: `[kuʁi]`,
+        pos: `v.`,
+        posCategory: `v.`,
+        english: [`to go`, `to run, travel`],
+        examples: [
+          { kv: `No va couri la chache dêzef torti.`, en: `We'll go look for turtle eggs.` },
+          { kv: `Kan to kouri koté lapotikèr, ça çé li ki ranj medikaman.`, en: `When you go to the pharmacist, he's the one who prepares the medicine.` }
+        ],
+        source: `Textes Anciens; Ti Liv Kreyol`,
+        related: [`va`, `aswa`]
+      },
+      {
+        id: `te`,
+        headword: `té`,
+        variants: [`t'`],
+        ipa: `[te]`,
+        pos: `TAM marker`,
+        posCategory: `gram.`,
+        english: [`past tense preverbal marker (verbs do not conjugate for person)`],
+        examples: [
+          { kv: `Nonm-la té di pendan ri.`, en: `The man said while laughing.` },
+          { kv: `Mo té wa in klarté.`, en: `I saw a light.` }
+        ],
+        source: `Grammar Rules; Koushma`,
+        related: [`ape`, `va`]
+      },
+      {
+        id: `ape`,
+        headword: `apé`,
+        variants: [`ap`, `t'apé`],
+        ipa: `[ape]`,
+        pos: `TAM marker`,
+        posCategory: `gram.`,
+        english: [`progressive aspect preverbal marker (is/was doing)`],
+        examples: [
+          { kv: `Laswèr t'apé galopé enba mô fonn dan mô zyé-yé.`, en: `Sweat was running down my forehead into my eyes.` },
+          { kv: `Mirwa deyo apé kleré drwat dan mo zye.`, en: `The mirror outside is shining right in my eyes.` }
+        ],
+        source: `Koushma; Ti Liv Kreyol`,
+        related: [`te`, `va`]
+      },
+      {
+        id: `va`,
+        headword: `va, a`,
+        variants: [],
+        ipa: `[va, a]`,
+        pos: `TAM marker`,
+        posCategory: `gram.`,
+        english: [`future tense preverbal marker (will)`],
+        examples: [
+          { kv: `Lasirans va péyé si to lamézon brilé.`, en: `The insurance will pay if your house burns down.` },
+          { kv: `No va couri la chache dêzef torti.`, en: `We'll go look for turtle eggs.` }
+        ],
+        source: `Grammar Rules; Ti Liv Kreyol; Textes Anciens`,
+        related: [`te`, `ape`]
+      },
+      {
+        id: `la`,
+        headword: `-la, -la-yé`,
+        variants: [`-yé`, `l, la, le`],
+        ipa: `[la, laje, je]`,
+        pos: `det.`,
+        posCategory: `gram.`,
+        english: [`postposed definite determiner ('the' singular / '-la-yé' plural)`],
+        examples: [
+          { kv: `Senti shadron-layé apé froubi mô lapo.`, en: `Felt the thistles scrubbing my skin.` },
+          { kv: `Bête la fou li ain clac.`, en: `The animal struck him.` }
+        ],
+        source: `APiCS Online Dataset 53; Koushma`,
+        related: [`mo`, `ina`]
+      },
+      {
+        id: `mo`,
+        headword: `mo, to, li, nou, vou, yé`,
+        variants: [`mò`, `mwa`, `nouzòt`],
+        ipa: `[mo, to, li, nu, vu, je]`,
+        pos: `pron.`,
+        posCategory: `gram.`,
+        english: [`personal subject/object pronouns (I, you sg., he/she/it, we, you pl., they)`],
+        examples: [
+          { kv: `Mo bezwèn wa li.`, en: `I need to see him.` },
+          { kv: `Ye pole pale avèk nouzòt.`, en: `They don't want to talk to us.` }
+        ],
+        source: `Texas Creole Survey; Grammar Rules`,
+        related: [`la`, `te`]
+      },
+      {
+        id: `fromi`,
+        headword: `fromi`,
+        variants: [`froumi`],
+        ipa: `[fʁomi, fʁumi]`,
+        pos: `n.`,
+        posCategory: `n.`,
+        english: [`ant`],
+        examples: [
+          { kv: `Avèk mô jamb-yé alonjé dan pli fromi-la pou réshofé a lanwi.`, en: `With my legs stretched out in the ant pile to warm up at night.` },
+          { kv: `Si to jis toushé in tal froumi rouj, yé va sorti.`, en: `If you just touch a red ant hill, they'll come out.` }
+        ],
+        source: `Koushma; Ti Liv Kreyol`,
+        related: [`rouj`]
+      },
+      {
+        id: `kreyol`,
+        headword: `kreyòl`,
+        variants: [`Kouri-Vini`, `franse`],
+        ipa: `[kʁejɔl]`,
+        pos: `n., adj.`,
+        posCategory: `n.`,
+        english: [`Louisiana Creole language (autoglossonym)`, `Creole`],
+        examples: [
+          { kv: `Me mo te pa konnen to gen sitan dan la fanmiy ki pal kreyòl.`, en: `But I didn't know you had so many in the family who speak Creole.` }
+        ],
+        source: `APiCS Online Dataset 53; Pointe Coupee`,
+        related: [`pale`, `ina`]
+      }
+    ];
+
+    /* Grounded Vowel Orthography Guide (Guide to Louisiana Creole Orthography) */
+    const ORTHOGRAPHY_VOWELS = [
+      { grapheme: `a`, ipa: `[ɑ], [a]`, hint: `bath, pass` },
+      { grapheme: `æ`, ipa: `[æ]`, hint: `bat, plaid` },
+      { grapheme: `e`, ipa: `[ø]`, hint: `butter, cut` },
+      { grapheme: `é`, ipa: `[e]`, hint: `pace, bake` },
+      { grapheme: `è`, ipa: `[ɛ]`, hint: `pet, set` },
+      { grapheme: `i`, ipa: `[i]`, hint: `bleed, sheet` },
+      { grapheme: `ì`, ipa: `[ɪ]`, hint: `miss, kiss` },
+      { grapheme: `o`, ipa: `[o]`, hint: `coat, boat` },
+      { grapheme: `ò`, ipa: `[ɔ]`, hint: `bought, sought` },
+      { grapheme: `œ`, ipa: `[œ]`, hint: `lœr, astœr` },
+      { grapheme: `ou`, ipa: `[u]`, hint: `boot, loop` },
+      { grapheme: `u`, ipa: `[y]`, hint: `pewter, stew` }
+    ];
+
+    /* Application State */
+    let lexicon = BUILTIN_LEXICON.slice();
+    let isExternalDictionary = false;
+    let filteredEntries = [];
+    let selectedId = BUILTIN_LEXICON[0].id;
+    let currentPos = `all`;
+    let currentAlpha = ``;
+    let currentGrapheme = ``;
+    let onlyBookmarks = false;
+    let currentPage = 1;
+    const PAGE_SIZE = 25;
+    let bookmarkedIds = [];
+    let compactEmbed = false;
+    let currentEmbedTab = `pretext`;
+
+    /* Normalize text for diacritic-insensitive matching */
+    function stripDiacritics(str) {
+      return String(str || ``)
+        .normalize(`NFD`)
+        .replace(/[\u0300-\u036f]/g, ``)
+        .replace(/æ/gi, `ae`)
+        .replace(/œ/gi, `oe`)
+        .toLowerCase();
+    }
+
+    function escapeHtml(str) {
+      return String(str || ``)
+        .replace(/&/g, `&amp;`)
+        .replace(/</g, `&lt;`)
+        .replace(/>/g, `&gt;`)
+        .replace(/"/g, `&quot;`)
+        .replace(/'/g, `&#39;`);
+    }
+
+    function inferPosCategory(posStr) {
+      const p = String(posStr || ``).toLowerCase();
+      if (p.includes(`tam`) || p.includes(`pron`) || p.includes(`det`) || p.includes(`prep`) || p.includes(`conj`)) return `gram.`;
+      if (p.includes(`phr`)) return `phr.`;
+      if (p.includes(`adv`)) return `adv.`;
+      if (p.includes(`adj`)) return `adj.`;
+      if (p.includes(`v.`)) return `v.`;
+      if (p.includes(`n.`)) return `n.`;
+      return `n.`;
+    }
+
+    /* Flexible normalizer for external dictionary.json (supports arrays, wrapper objects, or key-value maps) */
+    function normalizeExternalDictionary(raw) {
+      let rows = [];
+      if (Array.isArray(raw)) {
+        rows = raw;
+      } else if (raw && typeof raw === `object`) {
+        if (Array.isArray(raw.terms)) rows = raw.terms;
+        else if (Array.isArray(raw.entries)) rows = raw.entries;
+        else if (Array.isArray(raw.dictionary)) rows = raw.dictionary;
+        else if (Array.isArray(raw.words)) rows = raw.words;
+        else {
+          rows = Object.keys(raw).map(function(key) {
+            const val = raw[key];
+            if (val && typeof val === `object`) {
+              return Object.assign({ headword: key }, val);
+            }
+            return { headword: key, english: [String(val || ``)] };
+          });
+        }
+      }
+
+      const normalized = [];
+      for (let i = 0; i < rows.length; i++) {
+        const item = rows[i];
+        if (!item || typeof item !== `object`) continue;
+
+        const headword = String(
+          item.headword || item.term || item.word || item.kouriVini || item.kouri_vini || item.lc || item.creole || ``
+        ).trim();
+        if (!headword) continue;
+
+        const ipa = String(item.ipa || item.IPA || item.pronunciation || item.phonetic || ``).trim();
+        const pos = String(item.pos || item.partOfSpeech || item.part_of_speech || `n.`).trim();
+
+        let englishList = [];
+        const rawEng = item.english || item.definitions || item.definition || item.gloss || item.meaning || item.en || [];
+        if (Array.isArray(rawEng)) {
+          englishList = rawEng.map(function(s) { return String(s).trim(); }).filter(Boolean);
+        } else if (typeof rawEng === `string` && rawEng.trim()) {
+          englishList = [rawEng.trim()];
+        }
+
+        let examplesList = [];
+        const rawEx = item.examples || item.example || item.sentences || [];
+        if (Array.isArray(rawEx)) {
+          examplesList = rawEx.map(function(ex) {
+            if (typeof ex === `string`) return { kv: ex, en: `` };
+            return {
+              kv: String(ex.kv || ex.kouriVini || ex.creole || ex.lc || ex.sentence || ``).trim(),
+              en: String(ex.en || ex.english || ex.translation || ``).trim()
+            };
+          }).filter(function(ex) { return ex.kv || ex.en; });
+        } else if (rawEx && typeof rawEx === `object`) {
+          examplesList = [{
+            kv: String(rawEx.kv || rawEx.creole || ``).trim(),
+            en: String(rawEx.en || rawEx.english || ``).trim()
+          }];
+        } else if (typeof rawEx === `string` && rawEx.trim()) {
+          examplesList = [{ kv: rawEx.trim(), en: `` }];
+        }
+
+        const variants = Array.isArray(item.variants)
+          ? item.variants.map(function(v) { return String(v).trim(); }).filter(Boolean)
+          : [];
+
+        const related = Array.isArray(item.related)
+          ? item.related.map(function(r) { return String(r).trim(); }).filter(Boolean)
+          : [];
+
+        normalized.push({
+          id: String(item.id || (`ext-` + i + `-` + stripDiacritics(headword).replace(/[^a-z0-9]/g, ``))),
+          headword: headword,
+          variants: variants,
+          ipa: ipa,
+          pos: pos,
+          posCategory: inferPosCategory(pos),
+          english: englishList.length ? englishList : [`(No English gloss provided)`],
+          examples: examplesList,
+          source: String(item.source || item.dialect || `dictionary.json`).trim(),
+          related: related
+        });
+      }
+      return normalized;
+    }
+
+    function getAlphaBucket(word) {
+      const clean = stripDiacritics(word).replace(/^[^a-z]+/, ``);
+      return clean ? clean.charAt(0).toUpperCase() : `#`;
+    }
+
+    function renderAlphaBar() {
+      const bar = document.getElementById(`alpha-bar`);
+      if (!bar) return;
+      const letters = [`ALL`].concat(`ABCDEFGHIJKLMNOPQRSTUVWXYZ`.split(``));
+      bar.innerHTML = letters.map(function(ch) {
+        const val = ch === `ALL` ? `` : ch;
+        const active = currentAlpha === val ? ` is-active` : ``;
+        return `<button type="button" class="alpha-btn${active}" onclick="setAlphaFilter('${val}')">${ch}</button>`;
+      }).join(``);
+    }
+
+    function renderOrthoGrid() {
+      const grid = document.getElementById(`ortho-grid`);
+      if (!grid) return;
+      grid.innerHTML = ORTHOGRAPHY_VOWELS.map(function(v) {
+        const active = currentGrapheme === v.grapheme ? ` is-active` : ``;
+        return `<button type="button" class="ortho-cell${active}" onclick="setGraphemeFilter('${v.grapheme}')">
+          <span class="ortho-grapheme">${escapeHtml(v.grapheme)}</span>
+          <span class="ortho-ipa">${escapeHtml(v.ipa)}</span>
+          <span class="ortho-hint">${escapeHtml(v.hint)}</span>
+        </button>`;
+      }).join(``);
+    }
+
+    function applyFiltersAndRender() {
+      const searchEl = document.getElementById(`search-input`);
+      const dirEl = document.getElementById(`search-dir`);
+      const sortEl = document.getElementById(`sort-order`);
+
+      const rawQuery = searchEl ? searchEl.value.trim() : ``;
+      const query = stripDiacritics(rawQuery);
+      const dir = dirEl ? dirEl.value : `both`;
+      const sort = sortEl ? sortEl.value : `relevance`;
+
+      const scored = [];
+      for (let i = 0; i < lexicon.length; i++) {
+        const entry = lexicon[i];
+        if (onlyBookmarks && bookmarkedIds.indexOf(entry.id) === -1) continue;
+        if (currentPos !== `all` && entry.posCategory !== currentPos && !entry.pos.toLowerCase().includes(currentPos)) continue;
+        if (currentAlpha && getAlphaBucket(entry.headword) !== currentAlpha) continue;
+        if (currentGrapheme) {
+          const hwLower = entry.headword.toLowerCase();
+          const varLower = entry.variants.join(` `).toLowerCase();
+          if (!hwLower.includes(currentGrapheme) && !varLower.includes(currentGrapheme)) continue;
+        }
+
+        let score = 1;
+        if (query) {
+          const kvNorm = stripDiacritics(entry.headword + ` ` + entry.variants.join(` `));
+          const enNorm = stripDiacritics(entry.english.join(` `));
+          const ipaNorm = String(entry.ipa || ``).toLowerCase();
+          const exNorm = stripDiacritics(entry.examples.map(function(ex) { return ex.kv + ` ` + ex.en; }).join(` `));
+
+          let matched = false;
+          if (dir === `kv`) {
+            matched = kvNorm.includes(query);
+            if (kvNorm.startsWith(query)) score += 10;
+          } else if (dir === `en`) {
+            matched = enNorm.includes(query);
+            if (enNorm.startsWith(query)) score += 8;
+          } else if (dir === `ex`) {
+            matched = exNorm.includes(query);
+          } else {
+            if (kvNorm.includes(query)) {
+              matched = true;
+              score += kvNorm.startsWith(query) ? 12 : 6;
+            }
+            if (enNorm.includes(query)) {
+              matched = true;
+              score += enNorm.startsWith(query) ? 9 : 4;
+            }
+            if (ipaNorm.includes(rawQuery.toLowerCase())) {
+              matched = true;
+              score += 5;
+            }
+            if (exNorm.includes(query)) {
+              matched = true;
+              score += 2;
+            }
+          }
+          if (!matched) continue;
+        }
+
+        scored.push({ entry: entry, score: score });
+      }
+
+      if (sort === `kv-asc`) {
+        scored.sort(function(a, b) {
+          return stripDiacritics(a.entry.headword).localeCompare(stripDiacritics(b.entry.headword));
+        });
+      } else if (sort === `en-asc`) {
+        scored.sort(function(a, b) {
+          return stripDiacritics(a.entry.english[0] || ``).localeCompare(stripDiacritics(b.entry.english[0] || ``));
+        });
+      } else if (query) {
+        scored.sort(function(a, b) { return b.score - a.score; });
+      }
+
+      filteredEntries = scored.map(function(item) { return item.entry; });
+
+      const totalPages = Math.max(1, Math.ceil(filteredEntries.length / PAGE_SIZE));
+      if (currentPage > totalPages) currentPage = totalPages;
+      if (currentPage < 1) currentPage = 1;
+
+      if (filteredEntries.length && !filteredEntries.some(function(e) { return e.id === selectedId; })) {
+        selectedId = filteredEntries[0].id;
+      }
+
+      updateKpis();
+      renderEntryList(totalPages);
+      renderSelectedDetail();
+      renderBookmarkList();
+    }
+
+    function updateKpis() {
+      const totalEl = document.getElementById(`kpi-total-terms`);
+      const matchEl = document.getElementById(`kpi-matching-terms`);
+      const ipaPctEl = document.getElementById(`kpi-ipa-pct`);
+      const ipaCountEl = document.getElementById(`kpi-ipa-count`);
+      const bmCountEl = document.getElementById(`kpi-bookmark-count`);
+      const srcNoteEl = document.getElementById(`kpi-source-note`);
+      const filterNoteEl = document.getElementById(`kpi-filter-note`);
+      const barEl = document.getElementById(`kpi-coverage-bar`);
+
+      if (totalEl) totalEl.textContent = lexicon.length.toLocaleString();
+      if (matchEl) matchEl.textContent = filteredEntries.length.toLocaleString();
+
+      const withIpa = lexicon.filter(function(e) { return Boolean(e.ipa); }).length;
+      const pct = lexicon.length ? Math.round((withIpa / lexicon.length) * 100) : 0;
+      if (ipaPctEl) ipaPctEl.textContent = pct + `%`;
+      if (ipaCountEl) ipaCountEl.textContent = withIpa.toLocaleString() + ` entries with phonetic IPA`;
+      if (bmCountEl) bmCountEl.textContent = String(bookmarkedIds.length);
+
+      if (srcNoteEl) {
+        srcNoteEl.textContent = isExternalDictionary
+          ? `Connected to loaded dictionary.json`
+          : `Source preview (ready for 6,583-term dictionary.json)`;
+      }
+      if (barEl) {
+        const covPct = isExternalDictionary ? 100 : Math.min(100, Math.max(8, Math.round((lexicon.length / 6583) * 100)));
+        barEl.style.width = covPct + `%`;
+      }
+      if (filterNoteEl) {
+        const parts = [];
+        if (currentPos !== `all`) parts.push(`POS: ` + currentPos);
+        if (currentAlpha) parts.push(`Starts with ` + currentAlpha);
+        if (currentGrapheme) parts.push(`Sound: ` + currentGrapheme);
+        if (onlyBookmarks) parts.push(`Bookmarked`);
+        filterNoteEl.textContent = parts.length ? parts.join(` · `) : `Showing all parts of speech`;
+      }
+    }
+
+    function renderEntryList(totalPages) {
+      const listEl = document.getElementById(`entry-list`);
+      const rangeEl = document.getElementById(`results-range-label`);
+      const pageIndEl = document.getElementById(`page-indicator`);
+      const prevBtn = document.getElementById(`prev-page-btn`);
+      const nextBtn = document.getElementById(`next-page-btn`);
+      if (!listEl) return;
+
+      if (!filteredEntries.length) {
+        listEl.innerHTML = `<div class="empty-state">
+          <strong>No matching Kouri-Vini or English entries found</strong>
+          <span style="color:var(--on-surface-variant);">Try removing a part-of-speech filter, clearing the starting letter, or searching without accents (e.g., <em>aster</em> for <em>astèr</em>).</span>
+          <div><button type="button" class="btn btn-primary btn-sm" onclick="resetAllFilters()">Reset Search &amp; Filters</button></div>
+        </div>`;
+        if (rangeEl) rangeEl.textContent = `0 matches`;
+        if (pageIndEl) pageIndEl.textContent = `Page 0 of 0`;
+        if (prevBtn) prevBtn.disabled = true;
+        if (nextBtn) nextBtn.disabled = true;
+        return;
+      }
+
+      const startIdx = (currentPage - 1) * PAGE_SIZE;
+      const endIdx = Math.min(filteredEntries.length, startIdx + PAGE_SIZE);
+      const slice = filteredEntries.slice(startIdx, endIdx);
+
+      listEl.innerHTML = slice.map(function(entry) {
+        const isSelected = entry.id === selectedId ? ` is-selected` : ``;
+        const isBookmarked = bookmarkedIds.indexOf(entry.id) !== -1;
+        const gloss = entry.english.map(function(def, idx) {
+          return entry.english.length > 1 ? (idx + 1) + `. ` + def : def;
+        }).join(` · `);
+        const ex = entry.examples && entry.examples[0] ? entry.examples[0] : null;
+        return `<div class="entry-card-wrap" role="listitem">
+          <button type="button" class="entry-card${isSelected}" onclick="selectEntry('${escapeHtml(entry.id)}')">
+            <div class="entry-top">
+              <div class="entry-headword-group">
+                <span class="entry-headword">${escapeHtml(entry.headword)}</span>
+                ${entry.ipa ? `<span class="entry-ipa">${escapeHtml(entry.ipa)}</span>` : ``}
+              </div>
+              <div class="entry-badges">
+                <span class="pos-tag">${escapeHtml(entry.pos)}</span>
+                ${isBookmarked ? `<span class="dossier-pill" style="font-size:0.65rem;">Saved</span>` : ``}
+              </div>
+            </div>
+            <div class="entry-gloss">${escapeHtml(gloss)}</div>
+            ${ex ? `<div class="entry-example-preview">${escapeHtml(ex.kv)}${ex.en ? ` — “` + escapeHtml(ex.en) + `”` : ``}</div>` : ``}
+          </button>
+        </div>`;
+      }).join(``);
+
+      if (rangeEl) rangeEl.textContent = `Showing ` + (startIdx + 1) + `–` + endIdx + ` of ` + filteredEntries.length.toLocaleString();
+      if (pageIndEl) pageIndEl.textContent = `Page ` + currentPage + ` of ` + totalPages;
+      if (prevBtn) prevBtn.disabled = currentPage <= 1;
+      if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
+    }
+
+    function renderSelectedDetail() {
+      const container = document.getElementById(`detail-content`);
+      const bmBtn = document.getElementById(`detail-bookmark-btn`);
+      if (!container) return;
+
+      const entry = lexicon.find(function(e) { return e.id === selectedId; }) || filteredEntries[0];
+      if (!entry) {
+        container.innerHTML = `<p style="color:var(--on-surface-variant);">Select any dictionary entry on the left to inspect its IPA transcription, senses, and usage examples.</p>`;
+        if (bmBtn) bmBtn.disabled = true;
+        return;
+      }
+
+      if (bmBtn) {
+        bmBtn.disabled = false;
+        const saved = bookmarkedIds.indexOf(entry.id) !== -1;
+        bmBtn.textContent = saved ? `Bookmarked ★` : `Save Bookmark`;
+      }
+
+      const variantsText = entry.variants && entry.variants.length
+        ? `<div class="detail-variants"><strong>Variants:</strong> ${escapeHtml(entry.variants.join(`, `))}</div>`
+        : ``;
+
+      const sensesHtml = `<ol class="detail-senses">` +
+        entry.english.map(function(sense) { return `<li>${escapeHtml(sense)}</li>`; }).join(``) +
+        `</ol>`;
+
+      const examplesHtml = entry.examples && entry.examples.length
+        ? `<div class="detail-examples">` +
+          entry.examples.map(function(ex) {
+            return `<div class="example-box">
+              ${ex.kv ? `<div class="example-kv">${escapeHtml(ex.kv)}</div>` : ``}
+              ${ex.en ? `<div class="example-en">${escapeHtml(ex.en)}</div>` : ``}
+            </div>`;
+          }).join(``) +
+          `</div>`
+        : `<p style="font-size:0.875rem; color:var(--on-surface-variant);">No example sentence recorded for this entry.</p>`;
+
+      const relatedHtml = entry.related && entry.related.length
+        ? `<div style="margin-top:var(--space-md);">
+            <span class="dossier-meta">Cross-References:</span>
+            <div class="related-terms">` +
+            entry.related.map(function(relId) {
+              const target = lexicon.find(function(x) { return x.id === relId; });
+              const label = target ? target.headword : relId;
+              return `<button type="button" class="query-link" onclick="jumpToRelated('${escapeHtml(relId)}')">${escapeHtml(label)}</button>`;
+            }).join(``) +
+            `</div>
+          </div>`
+        : ``;
+
+      container.innerHTML = `
+        <h3 class="detail-headword">${escapeHtml(entry.headword)}</h3>
+        ${variantsText}
+        <div class="detail-ipa-row">
+          <span class="pos-tag">${escapeHtml(entry.pos)}</span>
+          ${entry.ipa ? `<span class="entry-ipa">${escapeHtml(entry.ipa)}</span>` : `<span class="dossier-meta">IPA pending</span>`}
+          <button type="button" class="btn btn-secondary btn-sm" onclick="copyEntryCitation('${escapeHtml(entry.id)}')">Copy Entry</button>
+        </div>
+        ${sensesHtml}
+        <div class="dossier-meta" style="margin-top:var(--space-sm);">Usage Examples</div>
+        ${examplesHtml}
+        <div class="detail-meta-grid">
+          <div><span class="dossier-meta">Source / Variety</span><br><strong>${escapeHtml(entry.source || `Louisiana Creole`)}</strong></div>
+          <div><span class="dossier-meta">Entry ID</span><br><code style="font-family:var(--font-label);">${escapeHtml(entry.id)}</code></div>
+        </div>
+        ${relatedHtml}
+        <div class="feedback-msg" id="detail-copy-feedback" aria-live="polite"></div>
+      `;
+    }
+
+    function renderBookmarkList() {
+      const container = document.getElementById(`bookmark-list`);
+      if (!container) return;
+      if (!bookmarkedIds.length) {
+        container.innerHTML = `<span style="font-size:0.875rem; color:var(--on-surface-variant);">No saved terms yet. Click “Save Bookmark” on any entry to build your Kouri-Vini study list.</span>`;
+        return;
+      }
+      container.innerHTML = bookmarkedIds.map(function(id) {
+        const entry = lexicon.find(function(e) { return e.id === id; });
+        const label = entry ? entry.headword : id;
+        return `<button type="button" class="bookmark-pill" onclick="selectEntry('${escapeHtml(id)}')">
+          <span>${escapeHtml(label)}</span>
+        </button>`;
+      }).join(``);
+    }
+
+    /* Hoisted UI Event Handlers */
+    function handleSearchInput() {
+      currentPage = 1;
+      applyFiltersAndRender();
+    }
+
+    function handleFilterChange() {
+      currentPage = 1;
+      applyFiltersAndRender();
+      persistAppState();
+    }
+
+    function setPosFilter(pos) {
+      currentPos = pos;
+      currentPage = 1;
+      const buttons = document.querySelectorAll(`.filter-chip[data-pos]`);
+      buttons.forEach(function(btn) {
+        btn.classList.toggle(`is-active`, btn.getAttribute(`data-pos`) === pos);
+      });
+      applyFiltersAndRender();
+    }
+
+    function toggleBookmarkFilter() {
+      onlyBookmarks = !onlyBookmarks;
+      currentPage = 1;
+      const btn = document.getElementById(`bookmark-filter-btn`);
+      if (btn) btn.classList.toggle(`is-bookmark-active`, onlyBookmarks);
+      applyFiltersAndRender();
+    }
+
+    function setAlphaFilter(letter) {
+      currentAlpha = currentAlpha === letter ? `` : letter;
+      currentPage = 1;
+      renderAlphaBar();
+      applyFiltersAndRender();
+    }
+
+    function setGraphemeFilter(grapheme) {
+      currentGrapheme = currentGrapheme === grapheme ? `` : grapheme;
+      currentPage = 1;
+      const status = document.getElementById(`active-grapheme-status`);
+      if (status) {
+        status.textContent = currentGrapheme ? `Filtering grapheme: “` + currentGrapheme + `”` : ``;
+      }
+      renderOrthoGrid();
+      applyFiltersAndRender();
+    }
+
+    function clearGraphemeFilter() {
+      currentGrapheme = ``;
+      const status = document.getElementById(`active-grapheme-status`);
+      if (status) status.textContent = ``;
+      renderOrthoGrid();
+      applyFiltersAndRender();
+    }
+
+    function runSampleQuery(q) {
+      const input = document.getElementById(`search-input`);
+      if (input) input.value = q;
+      currentPos = `all`;
+      currentAlpha = ``;
+      currentGrapheme = ``;
+      onlyBookmarks = false;
+      currentPage = 1;
+      setPosFilter(`all`);
+      const bmBtn = document.getElementById(`bookmark-filter-btn`);
+      if (bmBtn) bmBtn.classList.remove(`is-bookmark-active`);
+      renderAlphaBar();
+      renderOrthoGrid();
+      applyFiltersAndRender();
+    }
+
+    function resetAllFilters() {
+      const input = document.getElementById(`search-input`);
+      const dir = document.getElementById(`search-dir`);
+      const sort = document.getElementById(`sort-order`);
+      if (input) input.value = ``;
+      if (dir) dir.value = `both`;
+      if (sort) sort.value = `relevance`;
+      currentPos = `all`;
+      currentAlpha = ``;
+      currentGrapheme = ``;
+      onlyBookmarks = false;
+      currentPage = 1;
+      const status = document.getElementById(`active-grapheme-status`);
+      if (status) status.textContent = ``;
+      const bmBtn = document.getElementById(`bookmark-filter-btn`);
+      if (bmBtn) bmBtn.classList.remove(`is-bookmark-active`);
+      setPosFilter(`all`);
+      renderAlphaBar();
+      renderOrthoGrid();
+      applyFiltersAndRender();
+    }
+
+    function changePage(delta) {
+      const totalPages = Math.max(1, Math.ceil(filteredEntries.length / PAGE_SIZE));
+      currentPage = Math.max(1, Math.min(totalPages, currentPage + delta));
+      renderEntryList(totalPages);
+    }
+
+    function selectEntry(id) {
+      selectedId = id;
+      const totalPages = Math.max(1, Math.ceil(filteredEntries.length / PAGE_SIZE));
+      renderEntryList(totalPages);
+      renderSelectedDetail();
+      persistAppState();
+    }
+
+    function jumpToRelated(relId) {
+      const found = lexicon.find(function(e) { return e.id === relId; });
+      if (found) {
+        selectedId = found.id;
+        if (!filteredEntries.some(function(e) { return e.id === relId; })) {
+          resetAllFilters();
+          selectedId = found.id;
+        }
+        renderSelectedDetail();
+      } else {
+        runSampleQuery(relId);
+      }
+    }
+
+    function toggleSelectedBookmark() {
+      if (!selectedId) return;
+      const idx = bookmarkedIds.indexOf(selectedId);
+      if (idx === -1) {
+        bookmarkedIds.push(selectedId);
+      } else {
+        bookmarkedIds.splice(idx, 1);
+      }
+      applyFiltersAndRender();
+      persistAppState();
+    }
+
+    function clearBookmarks(btn) {
+      if (!bookmarkedIds.length) return;
+      if (btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        btn.textContent = `Confirm Clear`;
+        return;
+      }
+      btn.dataset.armed = `false`;
+      btn.textContent = `Clear`;
+      bookmarkedIds = [];
+      onlyBookmarks = false;
+      const bmBtn = document.getElementById(`bookmark-filter-btn`);
+      if (bmBtn) bmBtn.classList.remove(`is-bookmark-active`);
+      applyFiltersAndRender();
+      persistAppState();
+      const fb = document.getElementById(`bookmark-feedback`);
+      if (fb) fb.textContent = `Study list cleared.`;
+    }
+
+    function exportBookmarksCsv() {
+      const rows = [[`Headword`, `IPA`, `Part of Speech`, `English`, `Example Kouri-Vini`, `Example English`, `Source`]];
+      const targetList = bookmarkedIds.length
+        ? lexicon.filter(function(e) { return bookmarkedIds.indexOf(e.id) !== -1; })
+        : filteredEntries.slice(0, 50);
+
+      targetList.forEach(function(e) {
+        const ex = e.examples && e.examples[0] ? e.examples[0] : { kv: ``, en: `` };
+        rows.push([
+          e.headword,
+          e.ipa,
+          e.pos,
+          e.english.join(`; `),
+          ex.kv,
+          ex.en,
+          e.source
+        ]);
+      });
+
+      const csv = rows.map(function(row) {
+        return row.map(function(cell) {
+          return `"` + String(cell || ``).replace(/"/g, `""`) + `"`;
+        }).join(`,`);
+      }).join(`\n`);
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+        window.notebookAppApi.triggerFileDownload({
+          content: csv,
+          contentType: `text/csv`,
+          encoding: `UTF-8`,
+          filename: `kouri-vini-study-list.csv`
+        });
+      }
+      const fb = document.getElementById(`bookmark-feedback`);
+      if (fb) fb.textContent = `Exported ` + targetList.length + ` entries as CSV.`;
+    }
+
+    function copyEntryCitation(id) {
+      const entry = lexicon.find(function(e) { return e.id === id; });
+      if (!entry) return;
+      const text = entry.headword + ` ` + entry.ipa + ` (` + entry.pos + `) — ` + entry.english.join(`; `);
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === `function`) {
+        navigator.clipboard.writeText(text).catch(function() {});
+      }
+      const fb = document.getElementById(`detail-copy-feedback`);
+      if (fb) fb.textContent = `Copied “` + entry.headword + `” to clipboard.`;
+    }
+
+    function toggleOrthographyGuide() {
+      const panel = document.getElementById(`ortho-panel`);
+      const btn = document.getElementById(`toggle-ortho-btn`);
+      if (!panel || !btn) return;
+      const isHidden = panel.hasAttribute(`hidden`);
+      if (isHidden) {
+        panel.removeAttribute(`hidden`);
+        btn.setAttribute(`aria-expanded`, `true`);
+        btn.setAttribute(`aria-pressed`, `true`);
+      } else {
+        panel.setAttribute(`hidden`, ``);
+        btn.setAttribute(`aria-expanded`, `false`);
+        btn.setAttribute(`aria-pressed`, `false`);
+      }
+    }
+
+    function toggleCompactEmbed() {
+      compactEmbed = !compactEmbed;
+      document.body.classList.toggle(`is-compact-embed`, compactEmbed);
+      const btn = document.getElementById(`toggle-embed-btn`);
+      if (btn) {
+        btn.setAttribute(`aria-pressed`, compactEmbed ? `true` : `false`);
+        btn.textContent = compactEmbed ? `Full Web App View` : `Textbook Widget View`;
+      }
+      persistAppState();
+    }
+
+    /* Embed Code Snippets (PreTeXt, Google Sites, Schema) */
+    function setEmbedTab(tab) {
+      currentEmbedTab = tab;
+      [`pretext`, `gsites`, `schema`].forEach(function(key) {
+        const el = document.getElementById(`tab-` + key);
+        if (el) el.classList.toggle(`is-active`, key === tab);
+      });
+      renderEmbedCode();
+    }
+
+    function renderEmbedCode() {
+      const block = document.getElementById(`embed-code-block`);
+      if (!block) return;
+      if (currentEmbedTab === `pretext`) {
+        block.textContent =
+`<interactive xml:id="kouri-vini-dictionary"
+             iframe="external/kouri-vini-dictionary.html?embed=1"
+             width="100%"
+             aspect="4:3">
+  <caption>Interactive Louisiana Creole (Kouri-Vini) Dictionary</caption>
+</interactive>
+<!-- Place dictionary.json in the same external/ directory on GitHub Pages -->`;
+      } else if (currentEmbedTab === `gsites`) {
+        block.textContent =
+`<iframe src="PATH_TO_HOSTED/kouri-vini-dictionary.html?embed=1"
+        title="Louisiana Creole (Kouri-Vini) Dictionary"
+        style="width:100%; min-height:640px; border:1px solid #dedad0; border-radius:6px;"
+        loading="lazy"></iframe>`;
+      } else {
+        block.textContent =
+`[
+  {
+    "headword": "sinngo",
+    "variants": ["sinnggo"],
+    "ipa": "[siŋgo, singgo]",
+    "pos": "n., v.",
+    "english": ["nap", "to doze, (take a) nap"],
+    "examples": [
+      { "kv": "Alon pren in sinnggo.", "en": "Let's take a nap." }
+    ],
+    "source": "Ti Liv Kreyol Vocab"
+  }
+]`;
+      }
+    }
+
+    function copyEmbedCode() {
+      const block = document.getElementById(`embed-code-block`);
+      const fb = document.getElementById(`embed-feedback`);
+      if (!block) return;
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === `function`) {
+        navigator.clipboard.writeText(block.textContent).catch(function() {});
+      }
+      if (fb) fb.textContent = `Snippet copied.`;
+    }
+
+    /* dictionary.json Loader: Relative Fetch + Local File Upload */
+    function applyLoadedJson(data, originLabel) {
+      const normalized = normalizeExternalDictionary(data);
+      const banner = document.getElementById(`connection-banner`);
+      const statusText = document.getElementById(`connection-status-text`);
+      const headerMeta = document.getElementById(`header-status-meta`);
+      const fb = document.getElementById(`loader-feedback`);
+
+      if (!normalized.length) {
+        if (banner) {
+          banner.className = `status-banner is-error`;
+        }
+        if (statusText) {
+          statusText.textContent = `Loaded JSON had 0 recognizable terms. Check expected schema below.`;
+        }
+        if (fb) fb.textContent = `Expected keys: headword/term, english/definition, ipa, pos, examples.`;
+        return;
+      }
+
+      lexicon = normalized;
+      isExternalDictionary = true;
+      selectedId = lexicon[0].id;
+      currentPage = 1;
+
+      if (banner) banner.className = `status-banner`;
+      if (statusText) {
+        statusText.textContent = `Connected to ` + originLabel + ` (` + lexicon.length.toLocaleString() + ` terms loaded)`;
+      }
+      if (headerMeta) {
+        headerMeta.textContent = `CONNECTED · ` + lexicon.length.toLocaleString() + ` TERMS LOADED`;
+      }
+      if (fb) fb.textContent = `Successfully indexed ` + lexicon.length.toLocaleString() + ` entries.`;
+      applyFiltersAndRender();
+    }
+
+    async function tryFetchRelativeDictionary(silent) {
+      if (typeof fetch !== `function`) return false;
+      try {
+        const res = await fetch(`./dictionary.json`);
+        if (!res || !res.ok) {
+          if (!silent) {
+            const fb = document.getElementById(`loader-feedback`);
+            if (fb) fb.textContent = `./dictionary.json returned HTTP ` + (res ? res.status : `unavailable`) + `. Use local file upload if testing offline.`;
+          }
+          return false;
+        }
+        const json = await res.json();
+        applyLoadedJson(json, `./dictionary.json`);
+        return true;
+      } catch (err) {
+        if (!silent) {
+          const fb = document.getElementById(`loader-feedback`);
+          if (fb) fb.textContent = `Relative ./dictionary.json not reachable in this preview. Load a local file above or host beside dictionary.json.`;
+        }
+        return false;
+      }
+    }
+
+    function retryRelativeFetch() {
+      tryFetchRelativeDictionary(false);
+    }
+
+    function restoreBuiltInSample() {
+      lexicon = BUILTIN_LEXICON.slice();
+      isExternalDictionary = false;
+      selectedId = lexicon[0].id;
+      currentPage = 1;
+      const banner = document.getElementById(`connection-banner`);
+      const statusText = document.getElementById(`connection-status-text`);
+      const headerMeta = document.getElementById(`header-status-meta`);
+      const fb = document.getElementById(`loader-feedback`);
+      if (banner) banner.className = `status-banner is-sample`;
+      if (statusText) statusText.textContent = `Using ` + lexicon.length + `-term built-in source preview (./dictionary.json not connected)`;
+      if (headerMeta) headerMeta.textContent = `LOUISIANA CREOLE · DICTIONARY.JSON CONNECTOR`;
+      if (fb) fb.textContent = `Restored built-in grounded source lexicon.`;
+      applyFiltersAndRender();
+    }
+
+    function handleJsonFileSelect(event) {
+      const file = event && event.target && event.target.files ? event.target.files[0] : null;
+      if (!file) return;
+      readJsonFile(file);
+    }
+
+    function readJsonFile(file) {
+      const fb = document.getElementById(`loader-feedback`);
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(String(e.target.result || ``));
+          applyLoadedJson(parsed, file.name);
+        } catch (err) {
+          const banner = document.getElementById(`connection-banner`);
+          const statusText = document.getElementById(`connection-status-text`);
+          if (banner) banner.className = `status-banner is-error`;
+          if (statusText) statusText.textContent = `Could not parse ` + file.name + `: invalid JSON syntax.`;
+          if (fb) fb.textContent = `Ensure the file is valid UTF-8 JSON.`;
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    /* State Persistence via notebookAppApi */
+    async function persistAppState() {
+      if (!window.notebookAppApi || typeof window.notebookAppApi.setAppState !== `function`) return;
+      try {
+        await window.notebookAppApi.setAppState({
+          bookmarkedIds: bookmarkedIds.slice(0, 200),
+          selectedId: selectedId,
+          compactEmbed: compactEmbed
+        });
+      } catch (err) {
+        /* Ignore storage errors gracefully */
+      }
+    }
+
+    async function initApp() {
+      renderAlphaBar();
+      renderOrthoGrid();
+      renderEmbedCode();
+
+      /* Check ?embed=1 query param for PreTeXt / Google Sites iframe embedding */
+      if (typeof window.location !== `undefined` && window.location.search && window.location.search.includes(`embed=1`)) {
+        compactEmbed = true;
+        document.body.classList.add(`is-compact-embed`);
+        const btn = document.getElementById(`toggle-embed-btn`);
+        if (btn) {
+          btn.setAttribute(`aria-pressed`, `true`);
+          btn.textContent = `Full Web App View`;
+        }
+      }
+
+      /* Restore persisted bookmarks & UI state */
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+        try {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === `object`) {
+            if (Array.isArray(saved.bookmarkedIds)) bookmarkedIds = saved.bookmarkedIds;
+            if (typeof saved.selectedId === `string`) selectedId = saved.selectedId;
+            if (typeof saved.compactEmbed === `boolean`) {
+              compactEmbed = saved.compactEmbed;
+              document.body.classList.toggle(`is-compact-embed`, compactEmbed);
+              const btn = document.getElementById(`toggle-embed-btn`);
+              if (btn) {
+                btn.setAttribute(`aria-pressed`, compactEmbed ? `true` : `false`);
+                btn.textContent = compactEmbed ? `Full Web App View` : `Textbook Widget View`;
+              }
+            }
+          }
+        } catch (err) {
+          /* Fallback to default initial state */
+        }
+      }
+
+      /* Drag-and-drop support for dictionary.json */
+      const dropZone = document.getElementById(`json-drop-zone`);
+      if (dropZone) {
+        dropZone.addEventListener(`dragover`, function(e) {
+          e.preventDefault();
+          dropZone.classList.add(`is-dragover`);
+        });
+        dropZone.addEventListener(`dragleave`, function() {
+          dropZone.classList.remove(`is-dragover`);
+        });
+        dropZone.addEventListener(`drop`, function(e) {
+          e.preventDefault();
+          dropZone.classList.remove(`is-dragover`);
+          const file = e.dataTransfer && e.dataTransfer.files ? e.dataTransfer.files[0] : null;
+          if (file) readJsonFile(file);
+        });
+      }
+
+      /* Render immediately with grounded sample, then check ./dictionary.json */
+      applyFiltersAndRender();
+      await tryFetchRelativeDictionary(true);
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
