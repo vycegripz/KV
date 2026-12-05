@@ -112,6 +112,8 @@
       <!--<worksheet formatted="yes" />-->
   </latex>
 
+
+
   <html>
     <!-- A possible attribute for the html tag above is @short-answer-responses, with values either "always" or "graded".  As in: -->
     <!--<html short-answer-responses="always">-->
@@ -199,6 +201,9 @@
               statcounter-project="0123456"
               statcounter-security="0123456"
             /> -->
+    
+  
+    
   </html>
 
   <epub>

@@ -16,6 +16,15 @@
     <xi:include href="ch-1-IPA.ptx" />
     <xi:include href="ch-2-Grammar.ptx" />
 
+<appendix xml:id="app-louisiana-creole-dictionary">
+  <title>Louisiana Creole Interactive Dictionary</title>
+  
+  <introduction>
+    <p>Search over 6,500 terms, pronunciations, definitions, and example sentences in Kouri-Vini and English below.</p>
+  </introduction>
+
+  <interactive xml:id="dict-widget" iframe="Louisiana_Creole.html" width="100%"/>
+</appendix>
 
     <!-- Include backmatter -->
     <xi:include href="backmatter.ptx" />
