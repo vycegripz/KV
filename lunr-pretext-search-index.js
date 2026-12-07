@@ -559,6 +559,15 @@ var ptx_lunr_docs = [
   "body": " Louisiana Creole Interactive Dictionary   Search over 6,500 terms, pronunciations, definitions, and example sentences in Kouri-Vini and English below.    "
 },
 {
+  "id": "app-translator",
+  "level": "1",
+  "url": "app-translator.html",
+  "type": "Appendix",
+  "number": "B",
+  "title": "Online Translator",
+  "body": " Online Translator   Type a sentence or short paragraph for a translators in Kouri-Vini.   Enter a sentence or short paragraph below to translate it using the workbook's dictionary and grammar rules.   If the embedded frame does not load, open the translator directly at .  "
+},
+{
   "id": "backmatter-2",
   "level": "1",
   "url": "backmatter-2.html",
