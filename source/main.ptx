@@ -26,6 +26,27 @@
   <interactive xml:id="dict-widget" iframe="Louisiana_Creole.html" width="100%"/>
 </appendix>
 
+<appendix xml:id="app-translator">
+  <title>Online Translator</title>
+  <introduction>
+    <p>Type a sentence or short paragraph for a translators in Kouri-Vini.</p>
+  </introduction>
+
+  <p>
+    Enter a sentence or short paragraph below to translate it using the workbook's dictionary and grammar rules.
+  </p>
+
+  <interactive xml:id="interactive-kouri-vini-translator" platform="html" width="100%" aspect="4:3">
+    <iframe src="https://translatorepo.onrender.com"
+            title="Kouri-Vini Translator"/>
+  </interactive>
+
+  <p>
+    If the embedded frame does not load, open the translator directly at
+    <url href="https://translatorepo.onrender.com" visual="translatorepo.onrender.com"/>.
+  </p>
+</appendix>
+
     <!-- Include backmatter -->
     <xi:include href="backmatter.ptx" />
 
