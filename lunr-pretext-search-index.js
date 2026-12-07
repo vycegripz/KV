@@ -565,7 +565,7 @@ var ptx_lunr_docs = [
   "type": "Appendix",
   "number": "B",
   "title": "Online Translator",
-  "body": " Online Translator   Type a sentence or short paragraph for a translators in Kouri-Vini.   Enter a sentence or short paragraph below to translate it using the workbook's dictionary and grammar rules.   If the embedded frame does not load, open the translator directly at .  "
+  "body": " Online Translator   Type a sentence or short paragraph for translations in Kouri-Vini.   Enter a sentence or short paragraph below to translate it using the workbook's dictionary and grammar rules.   If the embedded frame does not load, open the translator directly at .  "
 },
 {
   "id": "backmatter-2",
