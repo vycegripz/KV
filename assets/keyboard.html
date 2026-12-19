@@ -51,16 +51,32 @@
       overflow-x: hidden;
     }
 
-    /* Docked top spelling tray so it remains accessible at all times */
+    /* Spelling tray shell: sticky when docked, normal flow when undocked */
     .docked-tray-shell {
       position: sticky;
       top: 68px;
       z-index: 25;
       background: rgba(247, 243, 234, 0.96);
       backdrop-filter: blur(8px);
-      padding-top: 0.75rem;
-      padding-bottom: 0.75rem;
+      padding-top: 0.5rem;
+      padding-bottom: 0.5rem;
       border-bottom: 1px solid #DFD7C6;
+    }
+
+    .docked-tray-shell.is-undocked {
+      position: static;
+      backdrop-filter: none;
+      background: transparent;
+      border-bottom: none;
+      padding-top: 0.75rem;
+      padding-bottom: 0.25rem;
+    }
+
+    /* Slightly tighter vertical footprint when docked so more grapheme keys show */
+    .docked-tray-shell:not(.is-undocked) #spelling-dropzone {
+      min-height: 70px;
+      max-height: 92px;
+      padding: 0.5rem;
     }
 
     .keycap {
@@ -191,16 +207,26 @@
     </div>
   </header>
 
-  <!-- 1. Docked Spelling / Drag-and-Drop Area (always visible) -->
-  <div class="docked-tray-shell">
+  <!-- 1. Spelling / Drag-and-Drop Area -->
+  <div id="tray-shell" class="docked-tray-shell">
     <section aria-label="Spelling and drag-and-drop area" class="max-w-6xl mx-auto px-4 sm:px-6">
-      <div class="bg-paper border border-lineSoft rounded-2xl p-3.5 sm:p-4 shadow-md">
-        <div class="flex flex-wrap items-center justify-between gap-2.5 mb-2.5">
-          <div class="flex items-center gap-2.5">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-bayou bg-bayouLight px-2 py-0.5 rounded-md">Docked Tray</span>
+      <div class="bg-paper border border-lineSoft rounded-2xl p-3 sm:p-4 shadow-md">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="tray-badge" class="text-[11px] font-semibold uppercase tracking-wider text-bayou bg-bayouLight px-2 py-0.5 rounded-md">Docked Tray</span>
             <h2 class="font-display text-sm sm:text-base font-bold text-cypress">
               Drag keys here to spell &amp; blend
             </h2>
+            <button
+              id="toggle-dock-btn"
+              type="button"
+              aria-pressed="true"
+              title="Toggle whether the spelling tray stays pinned at the top while scrolling"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-bayou/40 bg-bayouLight text-bayou px-2.5 py-1 text-[11px] font-semibold hover:bg-bayou hover:text-paper transition"
+            >
+              <span id="dock-dot" class="w-2 h-2 rounded-full bg-bayou"></span>
+              <span id="dock-btn-label">Docked: ON</span>
+            </button>
           </div>
 
           <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -223,24 +249,24 @@
         <!-- Drop Zone -->
         <div
           id="spelling-dropzone"
-          class="min-h-[92px] max-h-[144px] overflow-y-auto custom-scroll rounded-2xl border-2 border-dashed border-bayou/40 bg-parchment/75 p-3 flex items-center flex-wrap gap-2 transition-colors"
+          class="min-h-[86px] max-h-[144px] overflow-y-auto custom-scroll rounded-2xl border-2 border-dashed border-bayou/40 bg-parchment/75 p-2.5 flex items-center flex-wrap gap-2 transition-colors"
         >
-          <div id="empty-placeholder" class="w-full text-center py-3.5 text-xs sm:text-sm text-inkSoft select-none">
+          <div id="empty-placeholder" class="w-full text-center py-2.5 text-xs sm:text-sm text-inkSoft select-none">
             Drag any key from below (e.g., <span class="font-mono font-semibold text-cypress">sh</span> + <span class="font-mono font-semibold text-cypress">a</span> → <span class="font-mono text-bayou">[ʃa]</span>) or drop to the left/right of existing tiles to reorder sounds.
           </div>
         </div>
 
         <!-- Live Readout Bar -->
-        <div class="mt-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <div class="rounded-xl bg-parchment border border-lineSoft px-3 py-2 flex items-center justify-between gap-2">
+        <div class="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div class="rounded-xl bg-parchment border border-lineSoft px-3 py-1.5 flex items-center justify-between gap-2">
             <span class="text-[11px] uppercase tracking-wider text-inkSoft font-semibold">Orthography</span>
-            <span id="assembled-text" class="font-display text-lg font-bold text-cypress truncate">—</span>
+            <span id="assembled-text" class="font-display text-base sm:text-lg font-bold text-cypress truncate">—</span>
           </div>
-          <div class="rounded-xl bg-bayouLight/70 border border-bayou/25 px-3 py-2 flex items-center justify-between gap-2">
+          <div class="rounded-xl bg-bayouLight/70 border border-bayou/25 px-3 py-1.5 flex items-center justify-between gap-2">
             <span class="text-[11px] uppercase tracking-wider text-bayou font-semibold">IPA</span>
-            <span id="assembled-ipa" class="font-mono text-base font-medium text-cypress truncate">[ ]</span>
+            <span id="assembled-ipa" class="font-mono text-sm sm:text-base font-medium text-cypress truncate">[ ]</span>
           </div>
-          <div class="rounded-xl bg-ochreLight/70 border border-ochre/25 px-3 py-2 flex items-center justify-between gap-2">
+          <div class="rounded-xl bg-ochreLight/70 border border-ochre/25 px-3 py-1.5 flex items-center justify-between gap-2">
             <div class="min-w-0">
               <span class="text-[11px] uppercase tracking-wider text-ochre font-semibold mr-1.5">Audio:</span>
               <span id="audio-status" class="text-xs font-medium text-cypress">Ready · Web Audio IPA Synth</span>
@@ -252,7 +278,7 @@
         </div>
 
         <!-- Quick Sample Words -->
-        <div id="sample-words-bar" class="hidden mt-2.5 pt-2.5 border-t border-lineSoft flex flex-wrap items-center gap-2 text-xs">
+        <div id="sample-words-bar" class="hidden mt-2 pt-2 border-t border-lineSoft flex flex-wrap items-center gap-2 text-xs">
           <span class="text-inkSoft font-medium mr-1">Try blending:</span>
         </div>
       </div>
@@ -420,18 +446,61 @@
 
     const STORAGE_KEY = 'kv_2016_pairs_v1';
     const AUDIO_OVERRIDE_KEY = 'kv_2016_audio_overrides_v1';
+    const TRAY_DOCKED_KEY = 'kv_2016_tray_docked_v1';
 
     let pairs = loadPairs();
     let audioOverrides = loadAudioOverrides();
+    let isTrayDocked = loadTrayDocked();
     let activeTab = 'consonants';
     let spellingTiles = [];
     let isPlayingSequence = false;
 
+    function loadTrayDocked() {
+      try {
+        const raw = localStorage.getItem(TRAY_DOCKED_KEY);
+        if (raw === null) return true;
+        return raw === 'true';
+      } catch {
+        return true;
+      }
+    }
+
+    function applyTrayDockState() {
+      const shell = document.getElementById('tray-shell');
+      const btn = document.getElementById('toggle-dock-btn');
+      const label = document.getElementById('dock-btn-label');
+      const dot = document.getElementById('dock-dot');
+      const badge = document.getElementById('tray-badge');
+
+      if (!shell || !btn || !label || !dot || !badge) return;
+
+      shell.classList.toggle('is-undocked', !isTrayDocked);
+      btn.setAttribute('aria-pressed', String(isTrayDocked));
+
+      if (isTrayDocked) {
+        label.textContent = 'Docked: ON';
+        badge.textContent = 'Docked Tray';
+        dot.className = 'w-2 h-2 rounded-full bg-bayou';
+        btn.className =
+          'inline-flex items-center gap-1.5 rounded-lg border border-bayou/40 bg-bayouLight text-bayou px-2.5 py-1 text-[11px] font-semibold hover:bg-bayou hover:text-paper transition';
+      } else {
+        label.textContent = 'Docked: OFF';
+        badge.textContent = 'Free Tray';
+        dot.className = 'w-2 h-2 rounded-full bg-inkSoft';
+        btn.className =
+          'inline-flex items-center gap-1.5 rounded-lg border border-lineSoft bg-parchment text-inkSoft px-2.5 py-1 text-[11px] font-semibold hover:border-cypress hover:text-cypress transition';
+      }
+
+      syncTrayStickyOffset();
+    }
+
     function syncTrayStickyOffset() {
       const header = document.getElementById('app-header');
-      const shell = document.querySelector('.docked-tray-shell');
-      if (header && shell) {
+      const shell = document.getElementById('tray-shell');
+      if (header && shell && isTrayDocked) {
         shell.style.top = `${header.offsetHeight}px`;
+      } else if (shell) {
+        shell.style.top = '';
       }
     }
 
@@ -920,7 +989,9 @@
         }
 
         const headerHeight = document.getElementById('app-header')?.offsetHeight || 68;
-        const trayHeight = document.querySelector('.docked-tray-shell')?.offsetHeight || 180;
+        const trayHeight = isTrayDocked
+          ? document.getElementById('tray-shell')?.offsetHeight || 180
+          : 0;
         const topThreshold = headerHeight + trayHeight + 28;
         const bottomThreshold = window.innerHeight - EDGE_ZONE;
 
@@ -1228,6 +1299,18 @@
         .replace(/"/g, '&quot;');
     }
 
+    // Dock / Undock toggle in the spelling tray header
+    document.getElementById('toggle-dock-btn').addEventListener('click', () => {
+      isTrayDocked = !isTrayDocked;
+      try {
+        localStorage.setItem(TRAY_DOCKED_KEY, String(isTrayDocked));
+      } catch {
+        // ignore storage errors
+      }
+      applyTrayDockState();
+      showToast(isTrayDocked ? 'Spelling tray docked to top.' : 'Spelling tray undocked.');
+    });
+
     // Tabs
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1343,7 +1426,7 @@
 
     // Initial render
     window.addEventListener('resize', syncTrayStickyOffset);
-    syncTrayStickyOffset();
+    applyTrayDockState();
     renderKeyboard();
     renderSpellingTray();
   </script>
