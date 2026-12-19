@@ -565,7 +565,16 @@ var ptx_lunr_docs = [
   "type": "Appendix",
   "number": "B",
   "title": "Online Translator",
-  "body": " Online Translator   Type a sentence or short paragraph for translations in Kouri-Vini.   Enter a sentence or short paragraph below to translate it using the workbook's dictionary and grammar rules.   If the embedded frame does not load, open the translator directly at .  "
+  "body": " Online Translator   Type a sentence or short paragraph for translations in Kouri-Vini.   Enter a sentence or short paragraph below to translate it using the workbook's dictionary and grammar rules. \"  If the embedded frame does not load, open the translator directly at .  "
+},
+{
+  "id": "app-learn-to-spell",
+  "level": "1",
+  "url": "app-learn-to-spell.html",
+  "type": "Appendix",
+  "number": "C",
+  "title": "Louisiana Creole Interactive Keyboard",
+  "body": " Louisiana Creole Interactive Keyboard   Use the keyboard to drag and drop the letters to spell different words. Sounds of the letters (or combinations thereof) are provided for each button. Build words and hear how they sound!    "
 },
 {
   "id": "backmatter-2",
