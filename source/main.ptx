@@ -35,16 +35,26 @@
   <p>
     Enter a sentence or short paragraph below to translate it using the workbook's dictionary and grammar rules.
   </p>
-
-  <interactive xml:id="interactive-kouri-vini-translator" platform="html" aspect="4:3">
-    <iframe src="https://translatorepo.onrender.com" title="Kouri-Vini Translator"/>
-  </interactive>
+"
+  <interactive xml:id="interactive-kouri-vini-translator" 
+    iframe="Translator.html" width="100%"/>
 
   <p>
     If the embedded frame does not load, open the translator directly at
     <url href="https://translatorepo.onrender.com" visual="translatorepo.onrender.com"/>.
   </p>
 </appendix>
+
+<appendix xml:id="app-learn-to-spell">
+  <title>Louisiana Creole Interactive Keyboard</title>
+  
+  <introduction>
+    <p>Use the keyboard to drag and drop the letters to spell different words. Sounds of the letters (or combinations thereof) are provided for each button. Build words and hear how they sound! </p>
+  </introduction>
+
+  <interactive xml:id="spell-widget" iframe="keyboard.html" width="100%"/>
+</appendix>
+
 
     <!-- Include backmatter -->
     <xi:include href="backmatter.ptx" />

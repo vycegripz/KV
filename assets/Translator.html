@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Conlang Translator</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 860px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+    textarea {
+      width: 100%;
+      min-height: 120px;
+      padding: 0.75rem;
+      font-size: 1rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #ffffff;
+    }
+    button, select {
+      padding: 0.55rem 0.9rem;
+      font-size: 1rem;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+    }
+    button {
+      font-weight: 600;
+      border: none;
+      background: #1d4ed8;
+      color: #ffffff;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .box {
+      margin-top: 1rem;
+      padding: 1rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #ffffff;
+      white-space: pre-wrap;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #f1f5f9;
+      padding: 0.75rem;
+      border-radius: 6px;
+      margin-top: 0.5rem;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <h1>Kouri-Vini Translator</h1>
+
+  <div class="row">
+    <label for="direction">Direction:</label>
+    <select id="direction">
+      <option value="en-to-kv">English to Kouri-Vini</option>
+      <option value="kv-to-en">Kouri-Vini to English</option>
+    </select>
+    <button id="translateBtn" type="button">Translate</button>
+  </div>
+
+  <label id="sourceLabel" for="sourceText" style="display: block; font-weight: 600; margin-bottom: 0.4rem;">
+    English Input
+  </label>
+  <textarea id="sourceText" placeholder="Type an English sentence or paragraph..."></textarea>
+
+  <div id="statusMsg" style="margin-top: 0.75rem; color: #475569;">Ready.</div>
+
+  <div class="box">
+    <strong id="targetLabel">Kouri-Vini Output</strong>
+    <div id="targetText" style="margin-top: 0.5rem;">—</div>
+  </div>
+
+  <div class="box">
+    <strong>Interlinear Gloss</strong>
+    <div id="glossText" class="mono">—</div>
+    <strong style="display: block; margin-top: 0.75rem;">Grammar & Lexicon Notes</strong>
+    <div id="notesText" style="margin-top: 0.4rem;">—</div>
+  </div>
+
+  <script>
+    const dirEl = document.getElementById('direction');
+    const btn = document.getElementById('translateBtn');
+    const sourceEl = document.getElementById('sourceText');
+    const sourceLabelEl = document.getElementById('sourceLabel');
+    const targetLabelEl = document.getElementById('targetLabel');
+    const statusEl = document.getElementById('statusMsg');
+    const targetEl = document.getElementById('targetText');
+    const glossEl = document.getElementById('glossText');
+    const notesEl = document.getElementById('notesText');
+
+    function syncDirectionUI() {
+      const toConlang = dirEl.value === 'en-to-kv';
+      sourceLabelEl.textContent = toConlang ? 'English Input' : 'Kouri-Vini Input';
+      targetLabelEl.textContent = toConlang ? 'Kouri-Vini Output' : 'English Output';
+      sourceEl.placeholder = toConlang
+        ? 'Type an English sentence or paragraph...'
+        : 'Type a Kouri-Vini sentence or paragraph...';
+      statusEl.textContent = 'Direction set to: ' + (toConlang ? 'English to Kouri-Vini' : 'Kouri-Vini to English');
+    }
+
+    dirEl.addEventListener('change', syncDirectionUI);
+    syncDirectionUI();
+
+    btn.addEventListener('click', async () => {
+      const text = sourceEl.value.trim();
+      if (!text) {
+        statusEl.textContent = 'Please type a sentence or paragraph first.';
+        return;
+      }
+
+      btn.disabled = true;
+      statusEl.textContent = 'Sending request to server...';
+
+      try {
+        const res = await fetch('/api/translate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, direction: dirEl.value })
+        });
+
+        const raw = await res.text();
+        let data;
+        try {
+          data = JSON.parse(raw);
+        } catch (parseErr) {
+          throw new Error('Non-JSON response (' + res.status + '): ' + raw.slice(0, 200));
+        }
+
+        if (!res.ok) {
+          throw new Error(data.error || ('HTTP ' + res.status));
+        }
+
+        targetEl.textContent = data.translation || '';
+        glossEl.textContent = data.gloss || '';
+        notesEl.textContent = data.notes || '';
+        statusEl.textContent = 'Done.';
+      } catch (err) {
+        statusEl.textContent = 'Error: ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

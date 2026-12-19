@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kouri-Vini (2016) Phoneme Keyboard & Spelling Lab</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fraunces', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          },
+          colors: {
+            parchment: '#F7F3EA',
+            paper: '#FFFDF8',
+            cypress: '#16282A',
+            bayou: '#1E5F63',
+            bayouLight: '#E5F1F1',
+            ochre: '#B86B2B',
+            ochreLight: '#FBF0E4',
+            moss: '#3D6B4F',
+            inkSoft: '#4A5E60',
+            lineSoft: '#DFD7C6'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg: #F7F3EA;
+      --surface: #FFFDF8;
+      --ink: #16282A;
+      --accent: #1E5F63;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: 'Inter', system-ui, sans-serif;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(30, 95, 99, 0.06) 0%, transparent 45%),
+        radial-gradient(circle at 88% 15%, rgba(184, 107, 43, 0.07) 0%, transparent 40%);
+      overflow-x: hidden;
+    }
+
+    .keycap {
+      position: relative;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      background: linear-gradient(180deg, #FFFFFF 0%, #FAF6EE 100%);
+      border: 1px solid #D8CEBC;
+      border-bottom-width: 3px;
+      border-bottom-color: #C2B59E;
+      border-radius: 12px;
+      transition: transform 90ms ease, box-shadow 140ms ease, border-color 140ms ease, background 140ms ease;
+    }
+
+    .keycap:hover {
+      border-color: #1E5F63;
+      border-bottom-color: #16484B;
+      box-shadow: 0 6px 14px -6px rgba(22, 40, 42, 0.22);
+      transform: translateY(-1px);
+    }
+
+    .keycap:active,
+    .keycap.is-playing {
+      transform: translateY(1px);
+      border-bottom-width: 1px;
+      background: linear-gradient(180deg, #E5F1F1 0%, #D2E8E9 100%);
+      border-color: #1E5F63;
+      box-shadow: 0 0 0 3px rgba(30, 95, 99, 0.18);
+    }
+
+    .spelling-tile {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      background: linear-gradient(180deg, #FFFDF8 0%, #F4EFE4 100%);
+      border: 1.5px solid #1E5F63;
+      border-bottom-width: 3px;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px -4px rgba(22, 40, 42, 0.16);
+      transition: transform 110ms ease, box-shadow 140ms ease, opacity 120ms ease;
+    }
+
+    .spelling-tile.is-playing {
+      transform: translateY(-3px) scale(1.04);
+      box-shadow: 0 10px 20px -6px rgba(30, 95, 99, 0.38);
+      border-color: #B86B2B;
+      background: linear-gradient(180deg, #FBF0E4 0%, #F5E1C8 100%);
+    }
+
+    .insertion-caret {
+      width: 4px;
+      height: 62px;
+      border-radius: 999px;
+      background: #B86B2B;
+      box-shadow: 0 0 0 3px rgba(184, 107, 43, 0.2);
+      flex-shrink: 0;
+      animation: caretPulse 0.9s ease-in-out infinite alternate;
+    }
+
+    @keyframes caretPulse {
+      from { opacity: 0.65; transform: scaleY(0.92); }
+      to { opacity: 1; transform: scaleY(1.06); }
+    }
+
+    #drag-ghost {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 9999;
+      pointer-events: none;
+      transform: translate(-9999px, -9999px);
+      will-change: transform;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #C9BFA9;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Floating Drag Ghost -->
+  <div id="drag-ghost" class="hidden spelling-tile px-4 py-2.5 flex flex-col items-center justify-center min-w-[74px]">
+    <span id="ghost-grapheme" class="font-display text-2xl font-bold text-cypress leading-none"></span>
+    <span id="ghost-ipa" class="font-mono text-xs text-bayou mt-1"></span>
+  </div>
+
+  <!-- Toast Banner (no alert()) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-xl bg-cypress text-paper px-4 py-3 text-sm shadow-xl border border-bayou/40 flex items-center gap-2.5">
+    <span class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
+    <span id="toast-text"></span>
+  </div>
+
+  <!-- Header -->
+  <header class="border-b border-lineSoft bg-paper/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-bayou text-paper flex items-center justify-center font-display font-bold text-xl shadow-sm">
+          ʃa
+        </div>
+        <div>
+          <h1 class="font-display text-lg sm:text-xl font-bold text-cypress leading-tight">
+            Kouri-Vini Phoneme Keyboard
+          </h1>
+          <p class="text-xs text-inkSoft">
+            2016 Louisiana Creole Orthography · Drag-and-Drop Spelling &amp; IPA Synthesis
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <label class="inline-flex items-center gap-1.5 text-xs font-medium text-inkSoft bg-parchment border border-lineSoft rounded-xl px-3 py-2 cursor-pointer" title="Automatically play blended sequence after dropping a tile">
+          <input id="auto-blend-toggle" type="checkbox" checked class="accent-bayou rounded" />
+          Auto-blend on drop
+        </label>
+        <button id="open-customizer-btn" class="inline-flex items-center gap-2 rounded-xl bg-cypress text-paper px-3.5 py-2 text-xs sm:text-sm font-medium hover:bg-bayou transition shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+          </svg>
+          Customize Keys
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- 1. Spelling / Drag-and-Drop Area -->
+    <section aria-label="Spelling and drag-and-drop area" class="bg-paper border border-lineSoft rounded-2xl p-4 sm:p-5 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <div>
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-bayou">Spelling Tray</span>
+          <h2 class="font-display text-base sm:text-lg font-bold text-cypress">
+            Drag keys here to spell &amp; blend
+          </h2>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="play-word-btn" class="inline-flex items-center gap-1.5 rounded-xl bg-bayou text-paper px-3.5 py-2 text-xs sm:text-sm font-semibold hover:bg-cypress transition shadow-sm disabled:opacity-40" disabled>
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            Play Word / Blend
+          </button>
+          <button id="step-play-btn" class="inline-flex items-center gap-1.5 rounded-xl bg-ochreLight text-ochre border border-ochre/30 px-3 py-2 text-xs sm:text-sm font-semibold hover:bg-ochre hover:text-paper transition disabled:opacity-40" disabled>
+            Step-by-Step
+          </button>
+          <button id="backspace-btn" class="inline-flex items-center gap-1.5 rounded-xl bg-parchment text-cypress border border-lineSoft px-3 py-2 text-xs sm:text-sm font-medium hover:border-cypress transition disabled:opacity-40" disabled>
+            Backspace
+          </button>
+          <button id="clear-btn" class="inline-flex items-center gap-1.5 rounded-xl bg-parchment text-red-700 border border-red-200 px-3 py-2 text-xs sm:text-sm font-medium hover:bg-red-50 transition disabled:opacity-40" disabled>
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <!-- Drop Zone -->
+      <div
+        id="spelling-dropzone"
+        class="min-h-[112px] rounded-2xl border-2 border-dashed border-bayou/40 bg-parchment/75 p-3.5 flex items-center flex-wrap gap-2 transition-colors"
+      >
+        <div id="empty-placeholder" class="w-full text-center py-5 text-sm text-inkSoft select-none">
+          Drag any key from below (e.g., <span class="font-mono font-semibold text-cypress">sh</span> + <span class="font-mono font-semibold text-cypress">a</span> → <span class="font-mono text-bayou">[ʃa]</span>) or drop to the left/right of existing tiles to reorder sounds.
+        </div>
+      </div>
+
+      <!-- Live Readout Bar -->
+      <div class="mt-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="rounded-xl bg-parchment border border-lineSoft px-3.5 py-2.5">
+          <div class="text-[11px] uppercase tracking-wider text-inkSoft font-semibold">Orthography (2016)</div>
+          <div id="assembled-text" class="font-display text-xl font-bold text-cypress min-h-[28px] break-all">—</div>
+        </div>
+        <div class="rounded-xl bg-bayouLight/70 border border-bayou/25 px-3.5 py-2.5">
+          <div class="text-[11px] uppercase tracking-wider text-bayou font-semibold">Combined IPA</div>
+          <div id="assembled-ipa" class="font-mono text-lg font-medium text-cypress min-h-[28px] break-all">[ ]</div>
+        </div>
+        <div class="rounded-xl bg-ochreLight/70 border border-ochre/25 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] uppercase tracking-wider text-ochre font-semibold">Audio Status</div>
+            <div id="audio-status" class="text-xs sm:text-sm font-medium text-cypress truncate">Ready · Web Audio IPA Synth</div>
+          </div>
+          <button id="quick-presets-toggle" class="text-xs font-semibold text-bayou underline hover:text-cypress shrink-0">
+            Examples
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Sample Words -->
+      <div id="sample-words-bar" class="hidden mt-3 pt-3 border-t border-lineSoft flex flex-wrap items-center gap-2 text-xs">
+        <span class="text-inkSoft font-medium mr-1">Try blending:</span>
+      </div>
+    </section>
+
+    <!-- 2. Phoneme Keyboard -->
+    <section aria-label="Louisiana Creole phoneme keyboard" class="bg-paper border border-lineSoft rounded-2xl p-4 sm:p-5 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-1.5 bg-parchment p-1 rounded-xl border border-lineSoft flex-wrap" role="tablist">
+          <button data-tab="consonants" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-bayou text-paper shadow-sm transition">
+            Consonants
+          </button>
+          <button data-tab="vowels" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-inkSoft hover:text-cypress transition">
+            Oral Vowels
+          </button>
+          <button data-tab="nasals" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-inkSoft hover:text-cypress transition">
+            Nasal Vowels &amp; Combos
+          </button>
+          <button data-tab="all" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-inkSoft hover:text-cypress transition">
+            All Keys
+          </button>
+        </div>
+
+        <div class="text-xs text-inkSoft">
+          Click to hear phoneme · Drag to spell · <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-moss"></span>Custom audio</span>
+        </div>
+      </div>
+
+      <div id="keyboard-grid" class="grid grid-cols-3 xs:grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2.5"></div>
+    </section>
+  </main>
+
+  <!-- Customize Keys Modal -->
+  <div id="customizer-modal" class="fixed inset-0 z-50 hidden bg-cypress/55 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-paper border border-lineSoft rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-lineSoft flex items-center justify-between">
+        <div>
+          <h3 class="font-display text-lg font-bold text-cypress">Customize Grapheme–Phoneme Pairs</h3>
+          <p class="text-xs text-inkSoft">Edit IPA symbols, toggle keys, upload custom speaker audio, or import/export JSON.</p>
+        </div>
+        <button id="close-customizer-btn" class="rounded-lg p-2 text-inkSoft hover:bg-parchment hover:text-cypress">✕</button>
+      </div>
+
+      <!-- Add New Pair -->
+      <form id="add-pair-form" class="px-5 py-3.5 bg-parchment/80 border-b border-lineSoft grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+        <input id="new-grapheme" type="text" required placeholder="Grapheme (e.g. tsh)" class="rounded-xl border border-lineSoft bg-paper px-3 py-2 text-sm" />
+        <input id="new-ipa" type="text" required placeholder="IPA (e.g. tʃ)" class="rounded-xl border border-lineSoft bg-paper px-3 py-2 text-sm font-mono" />
+        <select id="new-category" class="rounded-xl border border-lineSoft bg-paper px-3 py-2 text-sm">
+          <option value="consonants">Consonants</option>
+          <option value="vowels">Oral Vowels</option>
+          <option value="nasals">Nasal Vowels &amp; Combos</option>
+        </select>
+        <button type="submit" class="rounded-xl bg-bayou text-paper font-semibold text-sm px-4 py-2 hover:bg-cypress transition">
+          + Add Key
+        </button>
+      </form>
+
+      <!-- Key List -->
+      <div id="customizer-list" class="flex-1 overflow-y-auto custom-scroll divide-y divide-lineSoft px-5"></div>
+
+      <!-- Footer Actions -->
+      <div class="px-5 py-3.5 bg-parchment border-t border-lineSoft flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="reset-default-btn" class="rounded-xl border border-red-300 text-red-700 bg-paper px-3 py-2 text-xs font-semibold hover:bg-red-50">
+            Reset 2016 Default
+          </button>
+          <button id="export-json-btn" class="rounded-xl border border-lineSoft text-cypress bg-paper px-3 py-2 text-xs font-semibold hover:bg-bayouLight">
+            Export JSON
+          </button>
+          <label class="rounded-xl border border-lineSoft text-cypress bg-paper px-3 py-2 text-xs font-semibold hover:bg-bayouLight cursor-pointer">
+            Import JSON
+            <input id="import-json-input" type="file" accept="application/json" class="hidden" />
+          </label>
+        </div>
+        <button id="done-customizer-btn" class="rounded-xl bg-cypress text-paper px-4 py-2 text-xs sm:text-sm font-semibold hover:bg-bayou">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Default Louisiana Creole (Kouri-Vini) 2016 Orthography Pairs
+     */
+    const DEFAULT_PAIRS = [
+      // Consonants (24 keys matching requested list)
+      { id: 'c-b', grapheme: 'b', ipa: 'b', category: 'consonants', enabled: true },
+      { id: 'c-ç', grapheme: 'ç', ipa: 's', category: 'consonants', enabled: true },
+      { id: 'c-ch', grapheme: 'ch', ipa: 'tʃ', category: 'consonants', enabled: true },
+      { id: 'c-d', grapheme: 'd', ipa: 'd', category: 'consonants', enabled: true },
+      { id: 'c-dj', grapheme: 'dj', ipa: 'dʒ', category: 'consonants', enabled: true },
+      { id: 'c-f', grapheme: 'f', ipa: 'f', category: 'consonants', enabled: true },
+      { id: 'c-g', grapheme: 'g', ipa: 'ɡ', category: 'consonants', enabled: true },
+      { id: 'c-h', grapheme: 'h', ipa: 'h', category: 'consonants', enabled: true },
+      { id: 'c-j', grapheme: 'j', ipa: 'ʒ', category: 'consonants', enabled: true },
+      { id: 'c-k', grapheme: 'k', ipa: 'k', category: 'consonants', enabled: true },
+      { id: 'c-l', grapheme: 'l', ipa: 'l', category: 'consonants', enabled: true },
+      { id: 'c-m', grapheme: 'm', ipa: 'm', category: 'consonants', enabled: true },
+      { id: 'c-n', grapheme: 'n', ipa: 'n', category: 'consonants', enabled: true },
+      { id: 'c-ng', grapheme: 'ng', ipa: 'ŋ', category: 'consonants', enabled: true },
+      { id: 'c-ñ', grapheme: 'ñ', ipa: 'ɲ', category: 'consonants', enabled: true },
+      { id: 'c-p', grapheme: 'p', ipa: 'p', category: 'consonants', enabled: true },
+      { id: 'c-r', grapheme: 'r', ipa: 'r', category: 'consonants', enabled: true },
+      { id: 'c-s', grapheme: 's', ipa: 's', category: 'consonants', enabled: true },
+      { id: 'c-sh', grapheme: 'sh', ipa: 'ʃ', category: 'consonants', enabled: true },
+      { id: 'c-t', grapheme: 't', ipa: 't', category: 'consonants', enabled: true },
+      { id: 'c-v', grapheme: 'v', ipa: 'v', category: 'consonants', enabled: true },
+      { id: 'c-w', grapheme: 'w', ipa: 'w', category: 'consonants', enabled: true },
+      { id: 'c-y', grapheme: 'y', ipa: 'j', category: 'consonants', enabled: true },
+      { id: 'c-z', grapheme: 'z', ipa: 'z', category: 'consonants', enabled: true },
+
+      // Oral Vowels (12 keys)
+      { id: 'v-a', grapheme: 'a', ipa: 'a', category: 'vowels', enabled: true },
+      { id: 'v-ae', grapheme: 'æ', ipa: 'æ', category: 'vowels', enabled: true },
+      { id: 'v-e', grapheme: 'e', ipa: 'ø', category: 'vowels', enabled: true },
+      { id: 'v-é', grapheme: 'é', ipa: 'e', category: 'vowels', enabled: true },
+      { id: 'v-è', grapheme: 'è', ipa: 'ɛ', category: 'vowels', enabled: true },
+      { id: 'v-i', grapheme: 'i', ipa: 'i', category: 'vowels', enabled: true },
+      { id: 'v-ì', grapheme: 'ì', ipa: 'ɪ', category: 'vowels', enabled: true },
+      { id: 'v-o', grapheme: 'o', ipa: 'o', category: 'vowels', enabled: true },
+      { id: 'v-ò', grapheme: 'ò', ipa: 'ɔ', category: 'vowels', enabled: true },
+      { id: 'v-oe', grapheme: 'œ', ipa: 'œ', category: 'vowels', enabled: true },
+      { id: 'v-ou', grapheme: 'ou', ipa: 'u', category: 'vowels', enabled: true },
+      { id: 'v-u', grapheme: 'u', ipa: 'y', category: 'vowels', enabled: true },
+
+      // Nasal Vowels & Combinations
+      { id: 'n-an', grapheme: 'an', ipa: 'ɑ̃', category: 'nasals', enabled: true },
+      { id: 'n-am', grapheme: 'am', ipa: 'ɑ̃', category: 'nasals', enabled: true },
+      { id: 'n-en', grapheme: 'en', ipa: 'ɑ̃', category: 'nasals', enabled: true },
+      { id: 'n-em', grapheme: 'em', ipa: 'ɑ̃', category: 'nasals', enabled: true },
+      { id: 'n-in', grapheme: 'in', ipa: 'ɛ̃', category: 'nasals', enabled: true },
+      { id: 'n-im', grapheme: 'im', ipa: 'ɛ̃', category: 'nasals', enabled: true },
+      { id: 'n-on', grapheme: 'on', ipa: 'ɔ̃', category: 'nasals', enabled: true },
+      { id: 'n-om', grapheme: 'om', ipa: 'ɔ̃', category: 'nasals', enabled: true },
+      { id: 'n-un', grapheme: 'un', ipa: 'œ̃', category: 'nasals', enabled: true },
+      { id: 'n-um', grapheme: 'um', ipa: 'œ̃', category: 'nasals', enabled: true },
+      { id: 'n-ònn', grapheme: 'ònn', ipa: 'ɑ̃n', category: 'nasals', enabled: true },
+      { id: 'n-enn', grapheme: 'enn', ipa: 'ɑ̃n', category: 'nasals', enabled: true },
+      { id: 'n-anm', grapheme: 'anm', ipa: 'ɑ̃m', category: 'nasals', enabled: true },
+      { id: 'n-enm', grapheme: 'enm', ipa: 'ɑ̃m', category: 'nasals', enabled: true },
+      { id: 'n-ènn', grapheme: 'ènn', ipa: 'ɛ̃n', category: 'nasals', enabled: true },
+      { id: 'n-inm', grapheme: 'inm', ipa: 'ɛ̃m', category: 'nasals', enabled: true },
+      { id: 'n-onn', grapheme: 'onn', ipa: 'ɔ̃n', category: 'nasals', enabled: true },
+      { id: 'n-unn', grapheme: 'unn', ipa: 'œ̃n', category: 'nasals', enabled: true },
+      { id: 'n-umm', grapheme: 'umm', ipa: 'œ̃m', category: 'nasals', enabled: true },
+      { id: 'n-ann', grapheme: 'ann', ipa: 'an', category: 'nasals', enabled: true },
+      { id: 'n-amm', grapheme: 'amm', ipa: 'am', category: 'nasals', enabled: true },
+      { id: 'n-inn', grapheme: 'inn', ipa: 'in', category: 'nasals', enabled: true },
+      { id: 'n-imm', grapheme: 'imm', ipa: 'im', category: 'nasals', enabled: true },
+      { id: 'n-ìnn', grapheme: 'ìnn', ipa: 'ɪn', category: 'nasals', enabled: true },
+      { id: 'n-ìmm', grapheme: 'ìmm', ipa: 'ɪm', category: 'nasals', enabled: true }
+    ];
+
+    const SAMPLE_WORDS = [
+      ['sh', 'a'],
+      ['a', 'sh'],
+      ['k', 'ou', 'r', 'i'],
+      ['m', 'on', 'j'],
+      ['ch', 'a']
+    ];
+
+    const STORAGE_KEY = 'kv_2016_pairs_v1';
+    const AUDIO_OVERRIDE_KEY = 'kv_2016_audio_overrides_v1';
+
+    let pairs = loadPairs();
+    let audioOverrides = loadAudioOverrides(); // { [grapheme]: dataUrl }
+    let activeTab = 'consonants';
+    let spellingTiles = []; // Array of { uid, grapheme, ipa, category }
+    let isPlayingSequence = false;
+
+    function loadPairs() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_PAIRS);
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) && parsed.length ? parsed : structuredClone(DEFAULT_PAIRS);
+      } catch {
+        return structuredClone(DEFAULT_PAIRS);
+      }
+    }
+
+    function savePairs() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(pairs));
+      } catch (e) {
+        showToast('Could not save pairs to localStorage.');
+      }
+    }
+
+    function loadAudioOverrides() {
+      try {
+        return JSON.parse(localStorage.getItem(AUDIO_OVERRIDE_KEY) || '{}');
+      } catch {
+        return {};
+      }
+    }
+
+    function saveAudioOverrides() {
+      try {
+        localStorage.setItem(AUDIO_OVERRIDE_KEY, JSON.stringify(audioOverrides));
+      } catch {
+        showToast('Audio file too large for localStorage.');
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    /**
+     * Web Audio API Articulatory / Formant Synthesizer
+     * Produces pleasant, distinct phoneme approximations for isolated & blended IPA sequences.
+     */
+    const AudioEngine = (() => {
+      let ctx = null;
+      let noiseBuffer = null;
+
+      function ensureContext() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          ctx = new AudioCtx();
+        }
+        if (ctx.state === 'suspended') {
+          ctx.resume();
+        }
+        if (!noiseBuffer) {
+          const length = ctx.sampleRate * 1.0;
+          noiseBuffer = ctx.createBuffer(1, length, ctx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < length; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+        }
+        return ctx;
+      }
+
+      // Formant targets [F1, F2, F3] in Hz
+      const VOWEL_FORMANTS = {
+        'a':  [760, 1320, 2450],
+        'ɑ':  [720, 1120, 2420],
+        'æ':  [690, 1660, 2480],
+        'ø':  [430, 1460, 2320],
+        'e':  [390, 2120, 2650],
+        'ɛ':  [580, 1820, 2550],
+        'i':  [290, 2290, 3010],
+        'ɪ':  [380, 1980, 2720],
+        'o':  [430, 860, 2420],
+        'ɔ':  [560, 940, 2450],
+        'œ':  [520, 1440, 2360],
+        'u':  [310, 820, 2350],
+        'y':  [300, 1740, 2320]
+      };
+
+      function createNoiseSource(duration, filterType, freq, q = 1.8) {
+        const c = ensureContext();
+        const src = c.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = c.createBiquadFilter();
+        filter.type = filterType;
+        filter.frequency.value = freq;
+        filter.Q.value = q;
+        const gain = c.createGain();
+        src.connect(filter);
+        filter.connect(gain);
+        return { src, gain, filter, duration };
+      }
+
+      function playFormantVowel(baseIpa, startTime, duration, nasal = false, pitchBase = 132) {
+        const c = ensureContext();
+        const cleanBase = baseIpa.replace(/[̃ː]/g, '');
+        const formants = VOWEL_FORMANTS[cleanBase] || VOWEL_FORMANTS['a'];
+
+        const master = c.createGain();
+        master.gain.setValueAtTime(0.0001, startTime);
+        master.gain.exponentialRampToValueAtTime(0.28, startTime + Math.min(0.04, duration * 0.25));
+        master.gain.setValueAtTime(0.24, startTime + Math.max(0.05, duration - 0.05));
+        master.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+        master.connect(c.destination);
+
+        // Glottal pulse via sawtooth through lowpass
+        const osc = c.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(pitchBase, startTime);
+        osc.frequency.linearRampToValueAtTime(pitchBase * 0.94, startTime + duration);
+
+        const glottalFilter = c.createBiquadFilter();
+        glottalFilter.type = 'lowpass';
+        glottalFilter.frequency.value = 2600;
+
+        osc.connect(glottalFilter);
+
+        // Parallel formant resonators
+        formants.forEach((freq, idx) => {
+          const bp = c.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = freq;
+          bp.Q.value = idx === 0 ? 7 : 9;
+          const fg = c.createGain();
+          fg.gain.value = idx === 0 ? 1.0 : idx === 1 ? 0.55 : 0.22;
+          glottalFilter.connect(bp);
+          bp.connect(fg);
+          fg.connect(master);
+        });
+
+        // Nasal murmur coupling
+        if (nasal) {
+          const nasalBp = c.createBiquadFilter();
+          nasalBp.type = 'bandpass';
+          nasalBp.frequency.value = 270;
+          nasalBp.Q.value = 3.2;
+          const nasalGain = c.createGain();
+          nasalGain.gain.value = 0.45;
+          glottalFilter.connect(nasalBp);
+          nasalBp.connect(nasalGain);
+          nasalGain.connect(master);
+        }
+
+        osc.start(startTime);
+        osc.stop(startTime + duration + 0.02);
+      }
+
+      function playConsonant(ipa, startTime, duration, pitchBase = 132) {
+        const c = ensureContext();
+        const clean = ipa.trim();
+
+        // Fricatives & Affricates
+        const fricativeMap = {
+          's':  { type: 'highpass', freq: 5200, q: 1.4, voiced: false },
+          'ç':  { type: 'highpass', freq: 5200, q: 1.4, voiced: false },
+          'ʃ':  { type: 'bandpass', freq: 2700, q: 1.5, voiced: false },
+          'f':  { type: 'highpass', freq: 3800, q: 0.9, voiced: false },
+          'h':  { type: 'bandpass', freq: 1300, q: 0.8, voiced: false },
+          'z':  { type: 'highpass', freq: 5000, q: 1.4, voiced: true },
+          'ʒ':  { type: 'bandpass', freq: 2650, q: 1.5, voiced: true },
+          'v':  { type: 'highpass', freq: 3400, q: 0.9, voiced: true }
+        };
+
+        if (clean === 'tʃ' || clean === 'dʒ') {
+          const voiced = clean === 'dʒ';
+          const burstDur = Math.min(0.05, duration * 0.25);
+          const n = createNoiseSource(duration, 'bandpass', 2800, 1.5);
+          n.gain.gain.setValueAtTime(0.001, startTime);
+          n.gain.gain.linearRampToValueAtTime(0.32, startTime + 0.01);
+          n.gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+          n.gain.connect(c.destination);
+          n.src.start(startTime);
+          n.src.stop(startTime + duration + 0.02);
+          if (voiced) playFormantVowel('ø', startTime, duration * 0.7, false, pitchBase * 0.92);
+          return;
+        }
+
+        if (fricativeMap[clean]) {
+          const spec = fricativeMap[clean];
+          const n = createNoiseSource(duration, spec.type, spec.freq, spec.q);
+          n.gain.gain.setValueAtTime(0.001, startTime);
+          n.gain.gain.linearRampToValueAtTime(0.26, startTime + 0.025);
+          n.gain.gain.setValueAtTime(0.22, startTime + Math.max(0.03, duration - 0.04));
+          n.gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+          n.gain.connect(c.destination);
+          n.src.start(startTime);
+          n.src.stop(startTime + duration + 0.02);
+          if (spec.voiced) {
+            const vOsc = c.createOscillator();
+            vOsc.type = 'sine';
+            vOsc.frequency.value = pitchBase * 0.95;
+            const vg = c.createGain();
+            vg.gain.setValueAtTime(0.001, startTime);
+            vg.gain.linearRampToValueAtTime(0.11, startTime + 0.03);
+            vg.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+            vOsc.connect(vg);
+            vg.connect(c.destination);
+            vOsc.start(startTime);
+            vOsc.stop(startTime + duration + 0.02);
+          }
+          return;
+        }
+
+        // Plosives / Stops
+        const stopMap = {
+          'p': { freq: 1100, voiced: false },
+          't': { freq: 3400, voiced: false },
+          'k': { freq: 1900, voiced: false },
+          'b': { freq: 750,  voiced: true },
+          'd': { freq: 2600, voiced: true },
+          'ɡ': { freq: 1500, voiced: true },
+          'g': { freq: 1500, voiced: true }
+        };
+
+        if (stopMap[clean]) {
+          const spec = stopMap[clean];
+          const n = createNoiseSource(0.07, 'bandpass', spec.freq, 1.4);
+          n.gain.gain.setValueAtTime(0.32, startTime);
+          n.gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.065);
+          n.gain.connect(c.destination);
+          n.src.start(startTime);
+          n.src.stop(startTime + 0.08);
+          if (spec.voiced) {
+            playFormantVowel('ø', startTime + 0.01, Math.min(0.14, duration * 0.65), false, pitchBase * 0.88);
+          }
+          return;
+        }
+
+        // Nasals
+        if (['m', 'n', 'ŋ', 'ɲ'].includes(clean)) {
+          playFormantVowel('a', startTime, duration, true, pitchBase * 0.92);
+          return;
+        }
+
+        // Liquids / Glides
+        if (clean === 'r') {
+          // Apico-alveolar tap/trill pulses
+          const pulses = 3;
+          for (let i = 0; i < pulses; i++) {
+            const pt = startTime + (i * duration) / pulses;
+            playFormantVowel('ø', pt, Math.max(0.035, (duration / pulses) * 0.7), false, pitchBase * 1.02);
+          }
+          return;
+        }
+        if (clean === 'l') {
+          playFormantVowel('o', startTime, duration, false, pitchBase * 0.98);
+          return;
+        }
+        if (clean === 'w') {
+          playFormantVowel('u', startTime, duration, false, pitchBase * 0.95);
+          return;
+        }
+        if (clean === 'j') {
+          playFormantVowel('i', startTime, duration, false, pitchBase * 1.05);
+          return;
+        }
+
+        // Fallback
+        playFormantVowel('a', startTime, duration, false, pitchBase);
+      }
+
+      function scheduleIpaToken(ipa, startTime, duration = 0.24, pitchBase = 132) {
+        const clean = (ipa || '').replace(/[[\]/]/g, '').trim();
+        if (!clean) return;
+
+        // Nasal vowel + consonant combos like ɑ̃n, ɛ̃m, ɔ̃n, œ̃m
+        const comboMatch = clean.match(/^([aæeéèiìoòœuɑɛɔɪʊy]̃)([nmŋɲ])$/);
+        if (comboMatch) {
+          const vDur = duration * 0.62;
+          playFormantVowel(comboMatch[1], startTime, vDur, true, pitchBase);
+          playConsonant(comboMatch[2], startTime + vDur * 0.85, duration * 0.45, pitchBase);
+          return;
+        }
+
+        // Oral vowel + consonant combos like an, am, in, im, ɪn
+        const oralCombo = clean.match(/^([aæeéèiìoòœuɑɛɔɪʊy])([nmŋɲ])$/);
+        if (oralCombo) {
+          const vDur = duration * 0.62;
+          playFormantVowel(oralCombo[1], startTime, vDur, false, pitchBase);
+          playConsonant(oralCombo[2], startTime + vDur * 0.85, duration * 0.45, pitchBase);
+          return;
+        }
+
+        // Pure nasal vowel
+        if (clean.includes('̃')) {
+          playFormantVowel(clean, startTime, duration * 1.15, true, pitchBase);
+          return;
+        }
+
+        // Pure oral vowel
+        if (VOWEL_FORMANTS[clean]) {
+          playFormantVowel(clean, startTime, duration * 1.05, false, pitchBase);
+          return;
+        }
+
+        // Consonant / affricate
+        playConsonant(clean, startTime, duration, pitchBase);
+      }
+
+      async function playCustomOverrideIfExists(grapheme) {
+        const dataUrl = audioOverrides[grapheme];
+        if (!dataUrl) return false;
+        return new Promise((resolve) => {
+          const audio = new Audio(dataUrl);
+          audio.onended = () => resolve(true);
+          audio.onerror = () => resolve(false);
+          audio.play().catch(() => resolve(false));
+        });
+      }
+
+      async function playSingle(item, onStart, onEnd) {
+        document.getElementById('audio-status').textContent = `Playing ${item.grapheme} [${item.ipa}]`;
+        if (onStart) onStart();
+
+        const usedCustom = await playCustomOverrideIfExists(item.grapheme);
+        if (!usedCustom) {
+          const c = ensureContext();
+          const now = c.currentTime + 0.01;
+          scheduleIpaToken(item.ipa, now, 0.25, 134);
+          await new Promise((r) => setTimeout(r, 270));
+        }
+
+        if (onEnd) onEnd();
+        document.getElementById('audio-status').textContent = 'Ready · Web Audio IPA Synth';
+      }
+
+      async function playSequence(items, stepByStep = false, onTileHighlight = null) {
+        if (!items.length || isPlayingSequence) return;
+        isPlayingSequence = true;
+
+        const c = ensureContext();
+        const combinedIpa = items.map((t) => t.ipa).join('');
+        document.getElementById('audio-status').textContent =
+          (stepByStep ? 'Stepping ' : 'Blending ') + `[${combinedIpa}]`;
+
+        if (stepByStep) {
+          for (let i = 0; i < items.length; i++) {
+            if (onTileHighlight) onTileHighlight(i);
+            await playSingle(items[i]);
+            await new Promise((r) => setTimeout(r, 120));
+          }
+          if (onTileHighlight) onTileHighlight(-1);
+        } else {
+          // Co-articulated blend
+          const stepDur = items.length <= 2 ? 0.21 : 0.17;
+          const overlap = 0.82;
+          const startBase = c.currentTime + 0.02;
+
+          items.forEach((item, idx) => {
+            const t = startBase + idx * stepDur * overlap;
+            scheduleIpaToken(item.ipa, t, stepDur * 1.15, 132 + (idx === items.length - 1 ? -6 : 3));
+            setTimeout(() => {
+              if (onTileHighlight) onTileHighlight(idx);
+            }, Math.max(0, (t - startBase) * 1000));
+          });
+
+          const totalMs = (items.length * stepDur * overlap + 0.24) * 1000;
+          await new Promise((r) => setTimeout(r, totalMs));
+          if (onTileHighlight) onTileHighlight(-1);
+        }
+
+        isPlayingSequence = false;
+        document.getElementById('audio-status').textContent = 'Ready · Web Audio IPA Synth';
+      }
+
+      return { playSingle, playSequence };
+    })();
+
+    /**
+     * Rendering: Keyboard, Spelling Tray, Customizer
+     */
+    function getVisiblePairs() {
+      const enabled = pairs.filter((p) => p.enabled);
+      if (activeTab === 'all') return enabled;
+      return enabled.filter((p) => p.category === activeTab);
+    }
+
+    function renderKeyboard() {
+      const grid = document.getElementById('keyboard-grid');
+      grid.innerHTML = '';
+
+      const list = getVisiblePairs();
+      list.forEach((pair) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'keycap px-2 py-2.5 flex flex-col items-center justify-center text-center';
+        btn.dataset.pairId = pair.id;
+
+        const hasCustomAudio = Boolean(audioOverrides[pair.grapheme]);
+        btn.innerHTML = `
+          ${hasCustomAudio ? '<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-moss" title="Custom audio uploaded"></span>' : ''}
+          <span class="font-display text-xl sm:text-2xl font-bold text-cypress leading-none">${escapeHtml(pair.grapheme)}</span>
+          <span class="font-mono text-[11px] sm:text-xs text-bayou mt-1">[${escapeHtml(pair.ipa)}]</span>
+        `;
+
+        attachKeyboardPointerHandlers(btn, pair);
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderSpellingTray(insertIndex = null) {
+      const zone = document.getElementById('spelling-dropzone');
+      const placeholder = document.getElementById('empty-placeholder');
+
+      // Remove old tiles & carets
+      zone.querySelectorAll('.spelling-tile, .insertion-caret').forEach((el) => el.remove());
+
+      if (!spellingTiles.length) {
+        placeholder.classList.remove('hidden');
+        if (insertIndex !== null) {
+          const caret = document.createElement('div');
+          caret.className = 'insertion-caret';
+          zone.appendChild(caret);
+        }
+      } else {
+        placeholder.classList.add('hidden');
+        spellingTiles.forEach((tile, idx) => {
+          if (insertIndex === idx) {
+            const caret = document.createElement('div');
+            caret.className = 'insertion-caret';
+            zone.appendChild(caret);
+          }
+
+          const el = document.createElement('div');
+          el.className = 'spelling-tile relative px-3.5 py-2 flex flex-col items-center justify-center min-w-[68px] cursor-grab';
+          el.dataset.uid = tile.uid;
+          el.dataset.index = idx;
+          el.innerHTML = `
+            <button type="button" aria-label="Remove ${escapeHtml(tile.grapheme)}" class="remove-tile-btn absolute -top-2 -right-2 w-5 h-5 rounded-full bg-cypress text-paper text-[11px] flex items-center justify-center shadow hover:bg-red-600 transition">✕</button>
+            <span class="font-display text-xl font-bold text-cypress leading-none">${escapeHtml(tile.grapheme)}</span>
+            <span class="font-mono text-[11px] text-bayou mt-0.5">[${escapeHtml(tile.ipa)}]</span>
+          `;
+
+          el.querySelector('.remove-tile-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            spellingTiles.splice(idx, 1);
+            updateSpellingReadouts();
+            renderSpellingTray();
+          });
+
+          attachTilePointerHandlers(el, idx);
+          zone.appendChild(el);
+        });
+
+        if (insertIndex === spellingTiles.length) {
+          const caret = document.createElement('div');
+          caret.className = 'insertion-caret';
+          zone.appendChild(caret);
+        }
+      }
+
+      updateSpellingReadouts();
+    }
+
+    function updateSpellingReadouts() {
+      const hasTiles = spellingTiles.length > 0;
+      document.getElementById('play-word-btn').disabled = !hasTiles;
+      document.getElementById('step-play-btn').disabled = !hasTiles;
+      document.getElementById('backspace-btn').disabled = !hasTiles;
+      document.getElementById('clear-btn').disabled = !hasTiles;
+
+      if (!hasTiles) {
+        document.getElementById('assembled-text').textContent = '—';
+        document.getElementById('assembled-ipa').textContent = '[ ]';
+        return;
+      }
+
+      document.getElementById('assembled-text').textContent = spellingTiles.map((t) => t.grapheme).join('');
+      document.getElementById('assembled-ipa').textContent = '[' + spellingTiles.map((t) => t.ipa).join('') + ']';
+    }
+
+    function highlightTrayTile(index) {
+      const tiles = document.querySelectorAll('#spelling-dropzone .spelling-tile');
+      tiles.forEach((el, i) => {
+        el.classList.toggle('is-playing', i === index);
+      });
+    }
+
+    /**
+     * Pointer-based Drag & Drop (supports mouse + touch seamlessly)
+     */
+    const ghost = document.getElementById('drag-ghost');
+    let dragState = null;
+
+    function computeDropIndex(clientX, clientY) {
+      const zone = document.getElementById('spelling-dropzone');
+      const rect = zone.getBoundingClientRect();
+      const pad = 28;
+      const inside =
+        clientX >= rect.left - pad &&
+        clientX <= rect.right + pad &&
+        clientY >= rect.top - pad &&
+        clientY <= rect.bottom + pad;
+      if (!inside) return null;
+
+      const tileEls = [...zone.querySelectorAll('.spelling-tile')];
+      if (!tileEls.length) return 0;
+
+      for (let i = 0; i < tileEls.length; i++) {
+        const r = tileEls[i].getBoundingClientRect();
+        const midX = r.left + r.width / 2;
+        if (clientX < midX) return i;
+      }
+      return tileEls.length;
+    }
+
+    function attachKeyboardPointerHandlers(btn, pair) {
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        btn.setPointerCapture(e.pointerId);
+
+        dragState = {
+          source: 'keyboard',
+          pair,
+          startX: e.clientX,
+          startY: e.clientY,
+          dragging: false,
+          btnEl: btn
+        };
+      });
+
+      btn.addEventListener('pointermove', (e) => {
+        if (!dragState || dragState.btnEl !== btn) return;
+        const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
+        if (!dragState.dragging && dist > 8) {
+          dragState.dragging = true;
+          document.getElementById('ghost-grapheme').textContent = pair.grapheme;
+          document.getElementById('ghost-ipa').textContent = `[${pair.ipa}]`;
+          ghost.classList.remove('hidden');
+        }
+        if (dragState.dragging) {
+          ghost.style.transform = `translate(${e.clientX - 36}px, ${e.clientY - 36}px)`;
+          const dropIdx = computeDropIndex(e.clientX, e.clientY);
+          renderSpellingTray(dropIdx);
+        }
+      });
+
+      const finish = async (e) => {
+        if (!dragState || dragState.btnEl !== btn) return;
+        const wasDragging = dragState.dragging;
+        ghost.classList.add('hidden');
+        ghost.style.transform = 'translate(-9999px, -9999px)';
+
+        if (!wasDragging) {
+          // Simple click/tap: play phoneme immediately
+          AudioEngine.playSingle(
+            pair,
+            () => btn.classList.add('is-playing'),
+            () => btn.classList.remove('is-playing')
+          );
+        } else {
+          const dropIdx = computeDropIndex(e.clientX, e.clientY);
+          if (dropIdx !== null) {
+            const newTile = {
+              uid: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              grapheme: pair.grapheme,
+              ipa: pair.ipa,
+              category: pair.category
+            };
+            spellingTiles.splice(dropIdx, 0, newTile);
+            renderSpellingTray();
+
+            // Play dropped phoneme immediately, then blend sequence if enabled
+            await AudioEngine.playSingle(
+              pair,
+              () => btn.classList.add('is-playing'),
+              () => btn.classList.remove('is-playing')
+            );
+            if (document.getElementById('auto-blend-toggle').checked && spellingTiles.length > 1) {
+              await AudioEngine.playSequence(spellingTiles, false, highlightTrayTile);
+            }
+          } else {
+            renderSpellingTray();
+          }
+        }
+        dragState = null;
+      };
+
+      btn.addEventListener('pointerup', finish);
+      btn.addEventListener('pointercancel', finish);
+    }
+
+    function attachTilePointerHandlers(tileEl, index) {
+      tileEl.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.remove-tile-btn')) return;
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        tileEl.setPointerCapture(e.pointerId);
+
+        dragState = {
+          source: 'tray',
+          fromIndex: index,
+          tile: spellingTiles[index],
+          startX: e.clientX,
+          startY: e.clientY,
+          dragging: false,
+          tileEl
+        };
+      });
+
+      tileEl.addEventListener('pointermove', (e) => {
+        if (!dragState || dragState.tileEl !== tileEl) return;
+        const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
+        if (!dragState.dragging && dist > 8) {
+          dragState.dragging = true;
+          tileEl.style.opacity = '0.35';
+          document.getElementById('ghost-grapheme').textContent = dragState.tile.grapheme;
+          document.getElementById('ghost-ipa').textContent = `[${dragState.tile.ipa}]`;
+          ghost.classList.remove('hidden');
+        }
+        if (dragState.dragging) {
+          ghost.style.transform = `translate(${e.clientX - 36}px, ${e.clientY - 36}px)`;
+          const dropIdx = computeDropIndex(e.clientX, e.clientY);
+          renderSpellingTray(dropIdx);
+        }
+      });
+
+      const finish = async (e) => {
+        if (!dragState || dragState.tileEl !== tileEl) return;
+        const wasDragging = dragState.dragging;
+        ghost.classList.add('hidden');
+        ghost.style.transform = 'translate(-9999px, -9999px)';
+
+        if (!wasDragging) {
+          AudioEngine.playSingle(
+            dragState.tile,
+            () => tileEl.classList.add('is-playing'),
+            () => tileEl.classList.remove('is-playing')
+          );
+        } else {
+          const dropIdx = computeDropIndex(e.clientX, e.clientY);
+          if (dropIdx !== null) {
+            const [moved] = spellingTiles.splice(dragState.fromIndex, 1);
+            const targetIdx = dropIdx > dragState.fromIndex ? dropIdx - 1 : dropIdx;
+            spellingTiles.splice(Math.max(0, targetIdx), 0, moved);
+            renderSpellingTray();
+            if (document.getElementById('auto-blend-toggle').checked && spellingTiles.length > 1) {
+              await AudioEngine.playSequence(spellingTiles, false, highlightTrayTile);
+            }
+          } else {
+            renderSpellingTray();
+          }
+        }
+        dragState = null;
+      };
+
+      tileEl.addEventListener('pointerup', finish);
+      tileEl.addEventListener('pointercancel', finish);
+    }
+
+    /**
+     * Customizer Modal Logic
+     */
+    function renderCustomizerList() {
+      const container = document.getElementById('customizer-list');
+      container.innerHTML = '';
+
+      pairs.forEach((pair, idx) => {
+        const row = document.createElement('div');
+        row.className = 'py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm';
+        const hasAudio = Boolean(audioOverrides[pair.grapheme]);
+
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <input type="checkbox" ${pair.enabled ? 'checked' : ''} data-idx="${idx}" class="toggle-key accent-bayou w-4 h-4" />
+            <span class="font-display font-bold text-lg w-12 text-cypress">${escapeHtml(pair.grapheme)}</span>
+            <input type="text" value="${escapeHtml(pair.ipa)}" data-idx="${idx}" class="edit-ipa w-24 rounded-lg border border-lineSoft bg-parchment px-2 py-1 font-mono text-xs text-bayou" />
+            <span class="text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-parchment text-inkSoft">${pair.category}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-medium px-2.5 py-1 rounded-lg border border-lineSoft cursor-pointer ${hasAudio ? 'bg-bayouLight text-bayou' : 'bg-paper text-inkSoft hover:bg-parchment'}">
+              ${hasAudio ? 'Replace Audio' : 'Upload Audio'}
+              <input type="file" accept="audio/*" data-grapheme="${escapeHtml(pair.grapheme)}" class="upload-audio-input hidden" />
+            </label>
+            ${hasAudio ? `<button type="button" data-grapheme="${escapeHtml(pair.grapheme)}" class="clear-audio-btn text-xs text-red-600 hover:underline">Remove Audio</button>` : ''}
+            <button type="button" data-idx="${idx}" class="delete-pair-btn text-xs text-inkSoft hover:text-red-600 px-1.5">Delete</button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+
+      container.querySelectorAll('.toggle-key').forEach((el) => {
+        el.addEventListener('change', () => {
+          pairs[Number(el.dataset.idx)].enabled = el.checked;
+          savePairs();
+          renderKeyboard();
+        });
+      });
+
+      container.querySelectorAll('.edit-ipa').forEach((el) => {
+        el.addEventListener('change', () => {
+          pairs[Number(el.dataset.idx)].ipa = el.value.replace(/[[\]/]/g, '').trim();
+          savePairs();
+          renderKeyboard();
+          renderSpellingTray();
+        });
+      });
+
+      container.querySelectorAll('.upload-audio-input').forEach((el) => {
+        el.addEventListener('change', () => {
+          const file = el.files && el.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            audioOverrides[el.dataset.grapheme] = reader.result;
+            saveAudioOverrides();
+            renderKeyboard();
+            renderCustomizerList();
+            showToast(`Saved custom audio for "${el.dataset.grapheme}"`);
+          };
+          reader.readAsDataURL(file);
+        });
+      });
+
+      container.querySelectorAll('.clear-audio-btn').forEach((el) => {
+        el.addEventListener('click', () => {
+          delete audioOverrides[el.dataset.grapheme];
+          saveAudioOverrides();
+          renderKeyboard();
+          renderCustomizerList();
+        });
+      });
+
+      container.querySelectorAll('.delete-pair-btn').forEach((el) => {
+        el.addEventListener('click', () => {
+          pairs.splice(Number(el.dataset.idx), 1);
+          savePairs();
+          renderKeyboard();
+          renderCustomizerList();
+        });
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeTab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          const active = b === btn;
+          b.className = `tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition ${
+            active ? 'bg-bayou text-paper shadow-sm' : 'text-inkSoft hover:text-cypress'
+          }`;
+        });
+        renderKeyboard();
+      });
+    });
+
+    // Tray Controls
+    document.getElementById('play-word-btn').addEventListener('click', () => {
+      AudioEngine.playSequence(spellingTiles, false, highlightTrayTile);
+    });
+    document.getElementById('step-play-btn').addEventListener('click', () => {
+      AudioEngine.playSequence(spellingTiles, true, highlightTrayTile);
+    });
+    document.getElementById('backspace-btn').addEventListener('click', () => {
+      spellingTiles.pop();
+      renderSpellingTray();
+    });
+    document.getElementById('clear-btn').addEventListener('click', () => {
+      spellingTiles = [];
+      renderSpellingTray();
+    });
+
+    // Sample words
+    const sampleBar = document.getElementById('sample-words-bar');
+    SAMPLE_WORDS.forEach((seq) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'px-2.5 py-1 rounded-lg bg-parchment border border-lineSoft text-cypress font-mono hover:border-bayou transition';
+      chip.textContent = seq.join('');
+      chip.addEventListener('click', () => {
+        spellingTiles = seq.map((g, i) => {
+          const found = pairs.find((p) => p.grapheme === g) || { grapheme: g, ipa: g, category: 'consonants' };
+          return { uid: `sample-${Date.now()}-${i}`, grapheme: found.grapheme, ipa: found.ipa, category: found.category };
+        });
+        renderSpellingTray();
+        AudioEngine.playSequence(spellingTiles, false, highlightTrayTile);
+      });
+      sampleBar.appendChild(chip);
+    });
+    document.getElementById('quick-presets-toggle').addEventListener('click', () => {
+      sampleBar.classList.toggle('hidden');
+    });
+
+    // Modal Controls
+    const modal = document.getElementById('customizer-modal');
+    document.getElementById('open-customizer-btn').addEventListener('click', () => {
+      renderCustomizerList();
+      modal.classList.remove('hidden');
+    });
+    document.getElementById('close-customizer-btn').addEventListener('click', () => modal.classList.add('hidden'));
+    document.getElementById('done-customizer-btn').addEventListener('click', () => modal.classList.add('hidden'));
+
+    document.getElementById('add-pair-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const g = document.getElementById('new-grapheme').value.trim();
+      const ipa = document.getElementById('new-ipa').value.replace(/[[\]/]/g, '').trim();
+      const cat = document.getElementById('new-category').value;
+      if (!g || !ipa) return;
+      pairs.push({ id: `custom-${Date.now()}`, grapheme: g, ipa, category: cat, enabled: true });
+      savePairs();
+      renderKeyboard();
+      renderCustomizerList();
+      e.target.reset();
+      showToast(`Added "${g}" > [${ipa}]`);
+    });
+
+    document.getElementById('reset-default-btn').addEventListener('click', () => {
+      pairs = structuredClone(DEFAULT_PAIRS);
+      savePairs();
+      renderKeyboard();
+      renderCustomizerList();
+      showToast('Restored 2016 Kouri-Vini default pairs.');
+    });
+
+    document.getElementById('export-json-btn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(pairs, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'kouri-vini-2016-pairs.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('import-json-input').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          if (!Array.isArray(imported)) throw new Error('Invalid format');
+          pairs = imported;
+          savePairs();
+          renderKeyboard();
+          renderCustomizerList();
+          showToast('Imported custom grapheme pairs.');
+        } catch {
+          showToast('Invalid JSON file.');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // Initial render
+    renderKeyboard();
+    renderSpellingTray();
+  </script>
+</body>
+</html>
